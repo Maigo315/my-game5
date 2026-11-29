@@ -1,5 +1,5 @@
 'use strict';
-/* v0.9.0-alpha.8: 136種の固有能力272枠。ゲーム固有の端数・同率処理は README の仮ルール参照。 */
+/* v0.9.0-beta.1: 136種の固有能力272枠。ゲーム固有の端数・同率処理は README の仮ルール参照。 */
 const ABILITY_ENGINE=(()=>{
  const minute=60000;
  const count=(members,n)=>members.filter(u=>ch(u.cid).name===n).length;
@@ -345,7 +345,7 @@ const ABILITY_ENGINE=(()=>{
    const fraction=u.energy/maxEnergy(u), same=members.filter(x=>x.uid!==u.uid&&anyTribe(x,tribes(u))).length;
    const unity=cv(u,'unity'),careful=cv(u,'careful');
    const customEP=cv(u,'ep')+cv(u,'areaEp',stage.area)+4*cv(u,'full')*fraction+5*cv(u,'low')*(1-fraction)+(unity?(unity+1)*same:0)+(same?0:3*cv(u,'solo'))+([0,3,5,8][careful]||0)*Math.max(0,-netShorten)*10;
-   const newEP=(mistOuter(members,u)?-50:mistDisabled(members,u)?50*num2('ミストドラゴン')*amp:0)+(name(u)!=='パンドラ'?(rate<=.2+1e-10?20:rate<=.5+1e-10?8:0)*num2('パンドラ')*amp:0)+(name(u)==='ピンクスライム娘'?pinkBonus*copies2(members,u)*amp:0)+(name(u)==='ヘルハウンド'&&i===0?10*amp:0)+(name(u)==='ヴリトラ'?20*lowMaxCount*amp:0)-(maxEnergy(u)<100?10*num('ヴリトラ'):0)+(name(u)==='クィーンハーピー'&&duration===30*minute?50*copies2(members,u)*amp:0)+(luck>=100?15*(num('ファンガスタ')-(name(u)==='ファンガスタ'?1:0))*amp:0)-(i===minervaTarget?50:0)+(name(u)==='テンタクル'&&tentacleActive?50*copies2(members,u)*amp:0)+(name(u)==='プレジャーウィッチ'&&recruit>=1-1e-10?50*copies2(members,u)*amp:0)+(raw[i][1]<=Math.min(...raw[i])?10*(num('上級妖狐')-(name(u)==='上級妖狐'?1:0))*amp:0)
+   const newEP=(mistOuter(members,u)?-50:mistDisabled(members,u)?50*num2('ミストドラゴン')*amp:0)+(name(u)!=='パンドラ'?(rate<=.2+1e-10?20:rate<=.5+1e-10?8:0)*num2('パンドラ')*amp:0)+(name(u)==='ピンクスライム娘'?pinkBonus*copies2(members,u)*amp:0)+(name(u)==='ヘルハウンド'&&i===0?10*amp:0)+(name(u)==='ヴリトラ'?20*lowMaxCount*amp:0)-(maxEnergy(u)<100?10*num('ヴリトラ'):0)+(name(u)==='クィーンハーピー'&&duration===30*minute?50*copies2(members,u)*amp:0)+(luck>=100?10*(num('ファンガスタ')-(name(u)==='ファンガスタ'?1:0))*amp:0)-(i===minervaTarget?50:0)+(name(u)==='テンタクル'&&tentacleActive?50*copies2(members,u)*amp:0)+(name(u)==='プレジャーウィッチ'&&recruit>=1-1e-10?50*copies2(members,u)*amp:0)+(raw[i][1]<=Math.min(...raw[i])?10*(num('上級妖狐')-(name(u)==='上級妖狐'?1:0))*amp:0)
      +10*Object.values(fireTargets).filter(uid=>uid===u.uid).length*amp+5*raEvents[i]*raCopies*amp
      -(name(u)==='レサト'&&i===0?10:0)
      - (name(u)==='メイドドラゴン'&&i!==0?15:0)+15*Object.values(dominatorTargets).filter(uid=>uid===u.uid).length*amp+(name(u)==='緋角鬼'?(rate>=1-1e-10?40:rate>=.75-1e-10?20:0)*amp:0)+(duration!==120*minute&&has(u,'虫')?10*num2('大和蜘蛛')*amp:0)+(queenHasOther[i]?30*copies2(members,u)*amp:0)
@@ -482,7 +482,7 @@ const ABILITY_ENGINE=(()=>{
     case 'ランスリザード':A(u.energy/maxEnergy(u)<=.5,'自身の基本元気消費 −5','開始前元気50%以下');B(u.energy/maxEnergy(u)<=.5,'自身の攻撃力 +40%','開始前元気50%以下');break;
     case 'ティターニア': A(!!info.extraEvents?.length,'追加消費したキャラの魔法力 +20%','実際に正の追加元気消費が発生した対象');B('end','全員の元気 +6','終了時の全員が元気50%以下');break;
     case 'トロピカル': A(info.tropicalActive,'全員の探索中幸運 +8','全トロピカル①なしの仮大成功率100%');B(info.recruitBeforeGrade>=1-1e-10,'自身の魔法力 +80%','通常時基本勧誘率100%');break;
-    case 'ファンガスタ': A(info.fungastaActive||info.luck>=100,`自身の通常消費 ${info.fungastaActive?'−10':'変化なし'}／他の全員のEP ${info.luck>=100?'+15%':'変化なし'}`,'消費軽減は仮幸運60以上、EP支援は確定幸運100以上');B(info.fungastaRecovery?.[i]>0?'end':false,`自身以外の全員の元気 +${info.fungastaRecovery?.[i]||0}`,'自身以外の探索中幸運20以上の人数×3');break;
+    case 'ファンガスタ': A(info.fungastaActive||info.luck>=100,`自身の通常消費 ${info.fungastaActive?'−10':'変化なし'}／他の全員のEP ${info.luck>=100?'+10%':'変化なし'}`,'消費軽減は仮幸運60以上、EP支援は確定幸運100以上');B(info.fungastaRecovery?.[i]>0?'end':false,`自身以外の全員の元気 +${info.fungastaRecovery?.[i]||0}`,'自身以外の探索中幸運20以上の人数×3');break;
     case 'エメラルド': A(first?false:'end','自身の追加消費20（軽減可）／他の元気最小1人 +20','先頭以外、終了時自身元気50%以上、同名は対象外');B(true,'通常消費の増加を無効化','独立した追加消費は対象外');break;
     case 'ミネルヴァ': A(first&&info.minervaTarget>=0,`${(info.minervaTarget??-1)+1}番の通常消費0・個別EP −50%`,'開始前の他の元気実数最小（同率編成順）');B(night(ts),'大成功率 +20ポイント／大成功報酬倍率 +25ポイント','18時以上・翌6時未満');break;
     case 'エタニティ': A('end','全員の元気を最大まで回復','終了時元気20未満の仲間がいる・個体ごとに24時間');B(info.eternityHigh,'大成功率 +25ポイント／ボス討伐要求EP −5%','開始前の合計元気が合計最大元気の80%以上');break;
