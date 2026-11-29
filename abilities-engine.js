@@ -1,5 +1,5 @@
 'use strict';
-/* v0.9.0-beta.1: 136種の固有能力272枠。ゲーム固有の端数・同率処理は README の仮ルール参照。 */
+/* v0.9.0-beta.2: 136種の固有能力272枠。ゲーム固有の端数・同率処理は README の仮ルール参照。 */
 const ABILITY_ENGINE=(()=>{
  const minute=60000;
  const count=(members,n)=>members.filter(u=>ch(u.cid).name===n).length;
@@ -395,7 +395,7 @@ const ABILITY_ENGINE=(()=>{
     case 'スライム娘': A('end','自身と部隊内の他の1人を各10回復（均等抽選）'); B(energy>=300,`大成功率 +${energy>=400?20:10}ポイント`,`部隊元気合計 ${energy} / 300・400以上`);break;
     case 'ゴブリン娘': A(raw[i][0]>=Math.max(...raw.map(x=>x[0])),'自身の攻撃力 +10%','補正前の部隊内攻撃力が最大');B(true,'強化の石獲得量 +5%');break;
     case 'マイコニド':A(true,'部隊全員の防御力 +5%');B(['森林','洞窟'].includes(stage.area),'自身の通常消費元気 −10','森林・洞窟限定');break;
-    case '犬娘':A('end','追加報酬を1回抽選：拠点資材1（50%）、強化の石10（40%）、飛躍の石1（8%）、ご褒美チケット1（2%）');B(true,`自身の攻撃力 +${species}（固定値）`,`部隊の種族数 ${species}`);break;
+    case '犬娘':A('end','追加報酬を1回抽選：拠点資材1（50%）、強化の石10（40%）、交易pt20（8%）、ご褒美チケット1（2%）');B(true,`自身の攻撃力 +${species}（固定値）`,`部隊の種族数 ${species}`);break;
     case 'フェアリー':A('end','部隊内の他の元気20以下の1人を50回復。対象なしなら不発');B(true,`大成功率 +${tribeCount('神秘')*4}ポイント`,`神秘族 ${tribeCount('神秘')}人`);break;
     case 'スライムベス娘':A(true,`自身の攻撃力 +${tribeCount('スライム')*5}%`,`スライム族 ${tribeCount('スライム')}人`);B(isTop(total,0),'大成功率 +10ポイント','補正前の部隊攻撃力合計が最大');break;
     case 'アルラウネ':{A(true,'部隊全員の攻撃力 −5%／終了時、全員の元気 +5');const targets=(info.alrauneTargets||[]).slice(al,al+copies2(members,u)).map(id=>members.find(x=>x.uid===id)).filter(Boolean);al+=copies2(members,u);B(true,'最低Lvの1人の通常消費元気 −10',targets.length?`この計算例の対象：${targets.map(target=>`${members.indexOf(target)+1}番 ${name(target)}（Lv.${effectiveLevel(target)}）`).join('、')}。出発時に抽選`:'最低Lvの対象を出発時に抽選');break;}
