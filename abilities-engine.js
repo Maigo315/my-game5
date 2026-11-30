@@ -9,7 +9,7 @@ const ABILITY_ENGINE=(()=>{
  const mistOuter=(members,u)=>name(u)!=='ミストドラゴン'&&[0,3].includes(members.indexOf(u))&&members.some(x=>name(x)==='ミストドラゴン');
  // 無効化が最優先。複製能力のテーラー②は自身が何回複製されても追加適用1回だけ。
  const sheepOwner=members=>members.find(u=>name(u)==='シープ'&&!mistDisabled(members,u));
- const copies2=(members,u)=>mistDisabled(members,u)?0:name(u)==='シープ'?(u===sheepOwner(members)?1:0):name(u)==='テーラーアラクネ'?1:1+(u===members[0]?members.filter(x=>name(x)==='テーラーアラクネ'&&!mistDisabled(members,x)).length:0)+(u!==members[0]&&members.length&&name(members[0])==='クィーンスライム'&&has(u,'スライム')?1:0)+(mistOuter(members,u)?1:0);
+ const copies2=(members,u)=>mistDisabled(members,u)?0:['シープ','ドゥルガー'].includes(name(u))?(u===members.find(x=>name(x)===name(u)&&!mistDisabled(members,x))?1:0):name(u)==='テーラーアラクネ'?1:1+(u===members[0]?members.filter(x=>name(x)==='テーラーアラクネ'&&!mistDisabled(members,x)).length:0)+(u!==members[0]&&members.length&&name(members[0])==='クィーンスライム'&&has(u,'スライム')?1:0)+(mistOuter(members,u)?1:0);
  const count2=(members,n)=>members.reduce((a,u)=>a+(name(u)===n?copies2(members,u):0),0);
  const tribes=u=>tribesOf(ch(u.cid));
  const has=(u,t)=>tribes(u).includes(t);
@@ -38,6 +38,18 @@ const ABILITY_ENGINE=(()=>{
   const owlLow=members.map((u,i)=>snapshotEnergy[i]/maxEnergy(u)<=.5);
   // 仮計算の参照値を固定し、循環する効果を再判定しない。
   // ドロップ参照能力は共通の仮計算（両者無効）を使用。各段階でトパーズ①なしの大成功率を評価。
+  if(base.affoActive===undefined&&num2('アフォガート')){
+   const ref=evaluate(members,stage,ts,alrauneTargets,{...base,affoActive:false}).thresholdFactor;
+   return evaluate(members,stage,ts,alrauneTargets,{...base,affoActive:ref>=1.2-1e-10,affoRef:ref});
+  }
+  if(base.arcanaRef===undefined&&num2('アルカナデビル')){
+   const ref=evaluate(members,stage,ts,alrauneTargets,{...base,arcanaRef:-1}).normalDropRate;
+   return evaluate(members,stage,ts,alrauneTargets,{...base,arcanaRef:ref});
+  }
+  if(base.finaleActive===undefined&&names[0]==='フィナーレ'&&num2('フィナーレ')){
+   const ref=evaluate(members,stage,ts,alrauneTargets,{...base,finaleActive:false});
+   return evaluate(members,stage,ts,alrauneTargets,{...base,finaleActive:ref.luck<=20&&ref.rate<=.1+1e-10,finaleRateRef:ref.rate});
+  }
   if(base.dropRef===undefined&&(num('スコーピオン')||num('ヘルハウンド'))){
    const ref=evaluate(members,stage,ts,alrauneTargets,{...base,dropRef:0}).normalDropRate;
    return evaluate(members,stage,ts,alrauneTargets,{...base,dropRef:ref});
@@ -80,9 +92,9 @@ const ABILITY_ENGINE=(()=>{
   const allowedAl=targetsForAlraune(members);
   const actualAl=Array.isArray(alrauneTargets)&&allowedAl.some(x=>JSON.stringify(x)===JSON.stringify(alrauneTargets))?alrauneTargets:allowedAl[0];
   // 時間は追加消費に依存しないため、基本消費より先に確定する。
-  const timeAmp=1+.5*num('スイーパー');
+  const timeAmp=1+.5*num('スイーパー'), riseAmp=1+.5*num('コスモス'), recoveryBlocked=names[0]==='白ノ不浄';
   let shorten=0, innateShorten=0;
-  const addShort=v=>{shorten+=v;innateShorten+=v;};
+  const addShort=v=>{shorten+=v;innateShorten+=v;};const addLong=v=>{shorten-=v*riseAmp;};
   for(let i=0;i<members.length;i++){
    const u=members[i],n=name(u),k2=copies2(members,u);
    if(n==='ミツバチ娘'&&members.filter(x=>has(x,'虫')).length>=2)addShort(.1*k2);
@@ -93,23 +105,26 @@ const ABILITY_ENGINE=(()=>{
    if(n==='アラクネ')addShort(.15);
    if(n==='ゴースト娘'){addShort(.15);if(i===0){addShort(.15*k2)}}
    if(n==='レイヴン'){const h=members.filter(x=>has(x,'ハーピー')).length;addShort(h>=3?.2:h>=2?.15:0);}
-   if(n==='黒土偶'&&i===0)shorten-=.2;
+   if(n==='黒土偶'&&i===0)addLong(.2);
    if(n==='プロミネンス'&&u.energy/maxEnergy(u)<=.5)addShort(.1*k2);
    if(n==='セイレーン'&&members.some(x=>x!==u&&anyTribe(x,['ハーピー','水棲']))){addShort(.1*k2);}
-   if(n==='デックアールヴ'||n==='ダークナイト')shorten-=.1*k2;
-   if(n==='フレイルナイト')shorten-=.2;
-   if(n==='クラッシャー'&&i===0)shorten-=.2*k2;
-   if(n==='陰陽百足'){if(yinAttack)shorten-=.5;if(yinMagic)addShort(.5*k2);}
+   if(n==='デックアールヴ'||n==='ダークナイト')addLong(.1*k2);
+   if(n==='フレイルナイト')addLong(.2);
+   if(n==='クラッシャー'&&i===0)addLong(.2*k2);
+   if(n==='陰陽百足'){if(yinAttack)addLong(.5);if(yinMagic)addShort(.5*k2);}
    if(n==='怨霊娘')addShort(.3+.1*lowCount*k2);
    if(n==='クィーンハーピー'&&i===0)addShort(.4);
    if(n==='スコーピオン'&&scorpionActive)addShort(.15*k2);
    if(n==='レサト'&&i===0)addShort(.25);
+   if(n==='サニーハニィ')addShort(.2);
+   if(n==='アストラ')addLong(.2);
+   if(n==='エンシェント'&&i%2===1)addLong(.2*k2);
   }
   shorten+=innateShorten*(timeAmp-1);
-  shorten+=(sum('fast')-sum('slow'))/100+(item==='speed'?.3:item==='slow'?-.3:0);
+  shorten+=sum('fast')/100+(item==='speed'?.3:0);addLong(sum('slow')/100+(item==='slow'?.3:0));
   const barbarianTimeRef=1-clamp(shorten,-.5,.75);
   const barbarianActive=barbarianTimeRef>=1.1-1e-10;
-  if(barbarianActive)shorten-=.2*num2('バーバリアン');
+  if(barbarianActive)addLong(.2*num2('バーバリアン'));
   const netShorten=clamp(shorten,-.5,.75),duration=Math.round(120*minute*(1-netShorten)/1000)*1000;
   const rawEP=raw.map(v=>v.reduce((a,b)=>a+b,0));
   const roseTargets=members.map((u,i)=>members.filter((x,j)=>i!==j&&rawEP[j]<rawEP[i]).map(x=>x.uid));
@@ -129,7 +144,7 @@ const ABILITY_ENGINE=(()=>{
   const basicCosts=members.map((u,i)=>{
    if(i===minervaTarget)return 0;
    // 元の加算順を維持し、既存編成での端数境界を変えない。
-   const factor=name(u)==='エメラルド'&&copies2(members,u)>0?1:1+(abilityCount+ghostCount)*.3+.5*num('シスターサキュバス')+(name(u)==='ヴァンパイア'?1:0)+.5*(poison-(['ポイズンスライム娘','ポイズンアラクネ'].includes(name(u))?1:0))+.5*(num('テンタクル')+num('シャグマタンゴ')-(['テンタクル','シャグマタンゴ'].includes(name(u))?1:0))+(names[0]==='クィーンスライム'&&i!==0&&has(u,'スライム')?.5:0)+(queenHasOther[i]?.5*copies2(members,u):0);
+   const factor=name(u)==='エメラルド'&&copies2(members,u)>0?1:1+(abilityCount+ghostCount)*.3+.5*num('シスターサキュバス')+(name(u)==='ヴァンパイア'?1:0)+.5*(poison-(['ポイズンスライム娘','ポイズンアラクネ'].includes(name(u))?1:0))+.5*(num('テンタクル')+num('シャグマタンゴ')-(['テンタクル','シャグマタンゴ'].includes(name(u))?1:0))+(names[0]==='クィーンスライム'&&i!==0&&has(u,'スライム')?.5:0)+(queenHasOther[i]?.5*copies2(members,u):0)+members.reduce((a,x,j)=>a+(j!==i&&name(x)==='白ノ不浄'?copies2(members,x):0),0);
    return Math.ceil(Math.max(0,20*factor
    -4*dragonMaids-(has(u,'獣')?2*num('フェンリル'):0)-(name(u)==='マイコニド'&&['森林','洞窟'].includes(stage.area)?10*copies2(members,u):0)
    -(metalActive[i]?5*copies2(members,u):0)-(i===arcTarget?20*num('アークデーモン'):0)-(name(u)==='モルガナイト'&&base.morganCostActive?10:0)-(names[0]==="セイレーン"?4:0)-10*actualAl.filter(id=>id===u.uid).length-cv(u,"basic")-(name(u)==="ランスリザード"&&u.energy/maxEnergy(u)<=.5?5:0)-(name(u)==='ファンガスタ'&&base.fungastaActive?10:0)-(name(u)==='クリムゾン'&&u.energy/maxEnergy(u)<=.5&&members.every(x=>x===u||!has(x,'有鱗'))?10:0))*(name(u)==='トパーズ'&&topazActive?.5:1));
@@ -142,7 +157,7 @@ const ABILITY_ENGINE=(()=>{
   // 開始時は実回復を順次処理。通常消費不足を救済せず、追加消費の回数には数えない。
   function artifactChain(i){
    const u=members[i],k2=copies2(members,u);
-   if(name(u)!=='アーティファクト'||!k2||artifactFired.has(u.uid))return;
+   if(recoveryBlocked||name(u)!=='アーティファクト'||!k2||artifactFired.has(u.uid))return;
    artifactFired.add(u.uid);effects.push(`アーティファクト②：${i+1}番から全員に元気${5*k2}の連鎖回復`);
    const newly=[];members.forEach((x,j)=>{if(afterBasic[j]<0)return;const heal=Math.max(0,Math.min(5*k2,maxEnergy(x)-afterBasic[j]));afterBasic[j]+=heal;artifactRefunds[j]+=heal;if(heal>0)newly.push(j);});
    newly.forEach(artifactChain);
@@ -151,7 +166,7 @@ const ABILITY_ENGINE=(()=>{
    const target=members[i],cost=extraCost(members,target,amount);if(afterBasic[i]<cost)return false;
    afterBasic[i]-=cost;grossExtraCosts[i]+=cost;
    if(cost>0){
-    const refund=Math.min(cost,Math.ceil(cost/2)*raCopies);
+    const refund=recoveryBlocked?0:Math.min(cost,Math.ceil(cost/2)*raCopies);
     afterBasic[i]+=refund;raRefunds[i]+=refund;extraEvents.push({source:source.uid,target:target.uid,cost,...(raCopies?{refund}: {})});
     if(raCopies){raEvents[i]++;effects.push(`ラー②：${i+1}番 元気${refund}即時回復、EP+${5*raCopies*amp}%`);}
     extraCosts[i]+=cost-refund;
@@ -241,6 +256,8 @@ const ABILITY_ENGINE=(()=>{
    if(n==='バーバリアン'){if(j===0)mod[0]+=.4*amp;if(barbarianActive)mod[0]+=.3*k2*amp;}
    if(n==='クラッシャー'&&j===0)mod[0]+=.5*k2*amp;
    if(n==='ファイアフォックス'&&u.energy/maxEnergy(u)<=.4){mod[0]+=.3*k2*amp;mod[2]+=.3*k2*amp;}
+   if(n==='アンタレス'&&duration<=96*minute)mod[0]+=.3*k2*amp;
+   if(duration<=60*minute)mod[0]+=.1*(num2('アンタレス')-(n==='アンタレス'?k2:0))*amp;
    if(n==='クリムゾン'){if(duration>=132*minute)mod[0]+=.15*k2*amp;if(duration>=180*minute)mod[1]+=.15*k2*amp;}
   }
   for(let i=0;i<members.length;i++){
@@ -261,8 +278,17 @@ const ABILITY_ENGINE=(()=>{
   }
   if(members.length){const target=raw.findIndex(v=>v[2]===Math.max(...raw.map(x=>x[2])));addMod[target][2]+=(.1*num('中級妖狐'))*amp;}
   if(names[0]==='ソーサラー'){for(const k of [0,2]){const target=raw.findIndex(v=>v[k]===Math.max(...raw.map(x=>x[k])));addMod[target][k]+=.08*amp;}}
+  if(members.length&&duration>=180*minute){const a=leaders.indexOf(Math.max(...leaders)),d=defCheck.indexOf(Math.max(...defCheck));addMod[a][0]+=.6*num2('アストラ')*amp;addMod[d][1]+=.6*num2('アストラ')*amp;}
+  const durgaActive=num2('ドゥルガー')>0&&totals.reduce((a,b)=>a+b,0)>0&&totals.every(v=>v<=.4*totals.reduce((a,b)=>a+b,0)+1e-10);
+  const whiteCopies=num2('白ノ不浄');
   let great=.2+(base.monument||0)+members.reduce((a,u)=>a+researchEffects(researchPoints(u.cid)).great/100,0),recruit=.35,bossRecruit=.03,stoneMod=0;
-  const greatStoneMod=.15*num2('ハンマーゴブリン'),resourceMod=(luck<=40?.3*num('パンドラ'):0)+.3*num2('ミミック娘')+(maxTotal<=250?.5*num2('トパーズ'):0)-.5*num2('イーター')-(names[0]==='排除機構'?.3*copies2(members,members[0]):0)+(duration<=60*minute?.25*num2('レサト'):0)-(names[0]==='緋角鬼'?.1*copies2(members,members[0]):0)+.3*num2('ゴールドスライム')+(eternityHigh?.3*num2('メイドドラゴン'):0);
+  const greatStoneMod=.15*num2('ハンマーゴブリン'),resourceMod=(luck<=40?.3*num('パンドラ'):0)+.3*num2('ミミック娘')+(maxTotal<=250?.5*num2('トパーズ'):0)-.5*num2('イーター')-(names[0]==='排除機構'?.3*copies2(members,members[0]):0)+(duration<=60*minute?.25*num2('レサト'):0)-(names[0]==='緋角鬼'?.1*copies2(members,members[0]):0)+.3*num2('ゴールドスライム')+(eternityHigh?.3*num2('メイドドラゴン'):0)+.2*num('アンタレス')-.5*num('フィナーレ');
+  const totalResourceMod=resourceMod+sum('resource')/100+(duration>=132*minute?(duration>=180*minute?.6:.3)*num2('ウミウシヒメ'):0);
+  const arcanaResource=totalResourceMod>=.1-1e-10,arcanaDrop=(base.arcanaRef??-1)>=.6-1e-10;
+  const arcanaGreat=base.arcanaRef===-1?0:(arcanaResource&&arcanaDrop?.5:arcanaResource||arcanaDrop?.3:0);
+  great+=arcanaGreat*num2('アルカナデビル')+(durgaActive?.3:0)+.2*(whiteCopies+(recoveryBlocked?1:0))-.5*num('フィナーレ')+.3*num('サニーハニィ')+.4*num('アストラ');
+  recruit+=.15*num('アフォガート')+(base.affoActive?.15*num2('アフォガート'):0)-.5*num('フィナーレ');
+  members.forEach((u,i)=>{if(name(u)==='エンシェント'&&i%2===0)great-=.5;});
   const stoneOnly=names[0]==='ノーブルローズ'&&copies2(members,members[0])>0;
   for(let i=0;i<members.length;i++){
    const u=members[i],n=name(u),k2=copies2(members,u);
@@ -317,7 +343,18 @@ const ABILITY_ENGINE=(()=>{
   if(duration<=60*minute)great+=.1*num2('レサト');
   if(duration<=96*minute)great+=.15*num2('ポダルゲ');
   if(duration>=120*minute)great+=(duration>=180*minute?.25:.05)*num2('黒土偶');
-  const thresholdFactor=1-(sum('threshold')+5*num('ポイズンスライム娘')+5*num('エビルアルラウネ')+((species>=4||foxOnly(members))?5*num2('中級妖狐'):0)+(item==='cheat'?20:0)+(isTop(totals,0)?5*num('ヴィーラ'):0)+(duration>=132*minute?5*num2('スノーラミア'):0)-(names[0]==='カーバンクル娘'?5:0)-(names[0]==='パイレーツ'?10:0)-10*num2("デックアールヴ")+8*num("フレイルナイト")+(luck>=60?5*num('テンプハニー'):0)-(names[0]==='クィーンハーピー'?10:0)-(names[0]==='クラッシャー'?20*copies2(members,members[0]):0)+(names[0]==='イーター'?10:0)+10*num('排除機構')+(names[0]==='排除機構'?10*copies2(members,members[0]):0)+5*num('怨霊娘')-10*nobleActive.length-(item==='inari'?20:0)+(duration<=96*minute?5*num2('スイーパー'):0)-(names[0]==='ミツバチコック'?20:0)-10*num2('ドミネーター')-10*num2('ダークナイト')-(sheepLead?10:0)+(base.morganThresholdActive?5*num2('モルガナイト'):0))/100;
+  const thresholdUp=5*(names[0]==='カーバンクル娘')+10*(names[0]==='パイレーツ')+10*num2('デックアールヴ')+10*(names[0]==='クィーンハーピー')+20*(names[0]==='クラッシャー'?copies2(members,members[0]):0)+10*nobleActive.length+(item==='inari'?20:0)+20*(names[0]==='ミツバチコック')+10*num2('ドミネーター')+10*num2('ダークナイト')+10*sheepLead+10*num('アフォガート')+(base.affoActive?30*num2('アフォガート'):0)+20*num('アストラ');
+  const thresholdDown=sum('threshold')+5*num('ポイズンスライム娘')+5*num('エビルアルラウネ')+((species>=4||foxOnly(members))?5*num2('中級妖狐'):0)+(item==='cheat'?20:0)+(isTop(totals,0)?5*num('ヴィーラ'):0)+(duration>=132*minute?5*num2('スノーラミア'):0)+8*num('フレイルナイト')+(luck>=60?5*num('テンプハニー'):0)+(names[0]==='イーター'?10:0)+10*num('排除機構')+(names[0]==='排除機構'?10*copies2(members,members[0]):0)+5*num('怨霊娘')+(duration<=96*minute?5*num2('スイーパー'):0)+(base.morganThresholdActive?5*num2('モルガナイト'):0)+20*members.filter((u,i)=>i%2===0&&name(u)==='エンシェント').length;
+  const thresholdFactor=clamp(1+(thresholdUp*riseAmp-thresholdDown)/100,.5,1.5);
+  const bossUp=.1*num2('ドミネーター')+.05*num('ローレライ')+(yinMagic?.15*num2('陰陽百足'):0)+.1*num('怨霊娘')+.2*num('サニーハニィ');
+  const bossDown=(duration<=60*minute?.05*num2('スイーパー'):0)+(item==='hunt'?.1:0)+.05*num('キラールビー')+(eternityHigh?.05*num2('エタニティ'):0)+.12*num('シャグマタンゴ')+(base.inariFoxActive?.09*num('花仙妖狐'):0)+(names[0]==='カーバンクル娘'?.05:0)+(isTop(totals,2)?.05*num2('ヴィーラ'):0)+.05*members.reduce((a,u)=>a+(name(u)==='ドラゴン娘'&&u.energy===maxEnergy(u)?copies2(members,u):0),0)+(thresholdFactor>=1.5-1e-10?.1*num('サキュバス'):0);
+  const bossReduction=clamp(bossDown-bossUp*riseAmp,-.5,.5);
+  const maxFactor=Math.max(1-netShorten,thresholdFactor,1-bossReduction),cosmosActive=maxFactor>=1.2-1e-10,cosmosHigh=maxFactor>=1.5-1e-10;
+  if(cosmosActive)great+=.4*num2('コスモス');
+  if(thresholdFactor>=1.1-1e-10)recruit+=.15*num('サキュバス');
+  if(thresholdFactor>=1.5-1e-10)bossRecruit+=.03*num('サキュバス');
+  const durgaRecover=Math.abs(netShorten)<1e-10&&Math.abs(thresholdFactor-1)<1e-10&&Math.abs(bossReduction)<1e-10?num('ドゥルガー'):0;
+
   if(thresholdFactor>=1.1-1e-10)great+=.2*num2("デュラハン")+.2*num2("アシュラ");
   if(thresholdFactor>=1.5-1e-10)members.forEach((u,i)=>{if(name(u)==='クラッシャー')addMod[i][0]+=.5*amp;});
   const itemGreatBonus=['zeal','inari'].includes(item)?.3:0,naturalGreat=great;great+=itemGreatBonus;if(item==='superZeal')great=1;
@@ -358,7 +395,8 @@ const ABILITY_ENGINE=(()=>{
      +(name(u)==='ダークナイト'?(thresholdFactor>=1.5-1e-10?100:thresholdFactor>=1.2-1e-10?50:0):0)
      +(name(u)==='ヴァルキリー'?Math.max(0,valkyrieGreatRate-1)*200*copies2(members,u):0)
      +sheepBonus[i]+(fraction>=.8?(thresholdFactor>=1.5-1e-10?40:thresholdFactor>=1.1-1e-10?20:0)*num2('アークデーモン'):0);
-   const researchEP=researchEffects(researchPoints(u.cid)).ep;value*=1+((innateEP>0?innateEP*amp:innateEP)+newEP+templeEP*amp+customEP+researchEP)/100;if(researchEP)effects.push(`${name(u)}：研究 実効EP＋${researchEP}%`); individualEP.push(value); ep+=value;
+   const extremeEP=(durgaActive?30:0)+(name(u)==='エンシェント'&&i%2===1?40*copies2(members,u):0)+(name(u)==='フィナーレ'&&i===0&&base.finaleActive?75*copies2(members,u):0)+(name(u)==='サキュバス'&&recruit>=1-1e-10?50*copies2(members,u):0);
+   const researchEP=researchEffects(researchPoints(u.cid)).ep;value*=1+((innateEP>0?innateEP*amp:innateEP)+newEP+(templeEP+extremeEP)*amp+customEP+researchEP)/100;if(researchEP)effects.push(`${name(u)}：研究 実効EP＋${researchEP}%`); individualEP.push(value); ep+=value;
   });
   // シーアイドル：全員が同じ変更前スナップショットを参照。移譲分に個別倍率を再適用しない。
   const preIdolEP=individualEP.slice(),idolActive=members.map(u=>name(u)==='シーアイドル'&&u.energy/maxEnergy(u)>=.5);
@@ -375,12 +413,12 @@ const ABILITY_ENGINE=(()=>{
   const frostReward=25*frostMin.reduce((a,u)=>a+copies2(members,u),0);
   ep*=1+.1*num('ポイズンアラクネ')*amp+(yinAttack?.15*num('陰陽百足')*amp:0)-(names[0]==='土偶娘'?.1:0)-(names[0]==='セイレーン'&&duration>60*minute?.1:0);
   if(item==='support')ep*=1.1;
-  const bossReduction=Math.min(.5,(duration<=60*minute?.05*num2('スイーパー'):0)+(item==='hunt'?.1:0)+.05*num('キラールビー')+(eternityHigh?.05*num2('エタニティ'):0)+.12*num('シャグマタンゴ')-.1*num2('ドミネーター')-.05*num('ローレライ')-(yinMagic?.15*num2('陰陽百足'):0)-.1*num('怨霊娘')+(base.inariFoxActive?.09*num('花仙妖狐'):0)+(names[0]==='カーバンクル娘'?.05:0)+(isTop(totals,2)?.05*num2('ヴィーラ'):0)+.05*members.reduce((a,u)=>a+(name(u)==='ドラゴン娘'&&u.energy===maxEnergy(u)?copies2(members,u):0),0));
+
   const grade=stage.thresholds.reduce((g,t,i)=>ep>=t*thresholdFactor?i:g,-1);
   bossRecruit+=sum('boss')/100+luck*.0001;
   const fisherCount=num2('フィッシャースライム'),normalDropRate=stoneOnly||grade<0?0:clamp(.1*(grade+1)+.3*num('ミミック娘')+.1*num('スコーピオン')+.2*num('ゴールドスライム')+(luck<=20?.4*num('パンドラ'):0)+pirateBonus-(names[0]==='イーター'?1:0),0,1),greatRecruit=grade<0?0:clamp(recruit+.2*fisherCount,0,1);
-  const additionalRecruit=grade<0?0:clamp([0,.05,.1,.15,.2][grade]+(grade>=2?.2*num('シルバースライム'):0)+sum('additional')/100+luck*.001+(names[0]==='スキュラ'?.3:0)+(grade>=2?.05*num2('シーアイドル'):0)+(grade>=2&&insectCount>=2?(insectCount>=3?.30:.15)*num2('テンプハニー'):0)-.3*num('シャグマタンゴ')+.15*num('プレジャーウィッチ')+.05*highLuckCount*num2('ユメミクラゲ'),0,1);
-  return {rawGreatRate,valkyrieGreatRate,itemGreatBonus,artifactFired:[...artifactFired],artifactRefunds,arcTarget,highMagic,highLuckCount,sheepBonus,morganCostActive:!!base.morganCostActive,morganThresholdActive:!!base.morganThresholdActive,morganCostRef:base.morganCostRef,morganGreatRef:base.morganGreatRef,slot2Copies:members.map(u=>copies2(members,u)),cookCopies,dominatorTargets,timeAmp,innateShorten,fireTargets,extraPeople,raEvents,raCopies,raRefunds,grossExtraCosts,sorcererBonus,nobleActive,camazotzTarget,inariFoxActive:!!base.inariFoxActive,inariFoxRef:base.inariFoxRef,inariCopies:(species>=4||foxOnly(members))?num2('花仙妖狐'):0,yinAttack,yinMagic,lowMagic,barbarianActive,barbarianTimeRef,tentacleActive,amp,minervaTarget,eternityHigh,cosmoTribeCount,luckValues,fungastaRecovery,fungastaActive:!!base.fungastaActive,fungastaLuckRef:base.fungastaLuckRef,tropicalActive:!!base.tropicalActive,tropicalGreatRef:base.tropicalGreatRef,recruitBeforeGrade:clamp(recruit,0,1),pinkBonus,hellBonus,dropRef:base.dropRef||0,topazActive,topazGreatRef:base.topazGreatRef,maxTotal,lowMaxCount,marianneTargets,roseTargets,roseActive,metalActive,dullahanTarget,maidTargets,zeroDef,defCheck,pirateActive,idolActive,idolTransfers,preIdolEP,bossReduction,extraEvents,extraCount,extraActive,sandTargets,magmaTargets,scorpionActive,ep:Math.floor(ep),rawEp:ep,individualEP,preSleepEP,sleepTarget,silkyActive,richActive,carmillaActive,baseLuck,luck,fisherCount,greatRecruit,grade,thresholdFactor,rate,additionalRecruit,stoneOnly,recruit:grade<0?0:clamp(recruit,0,1),bossRecruit:clamp(bossRecruit,0,1),greatBossRecruit:clamp(bossRecruit+.03*num2('ホワイトバニー'),0,1),frostReward,stoneMod,greatStoneMod,resourceMod:resourceMod+sum('resource')/100+(duration>=132*minute?(duration>=180*minute?.6:.3)*num2("ウミウシヒメ"):0),normalDropRate,normalDropBonus:.3*num('ミミック娘')+.1*num('スコーピオン')+.2*num('ゴールドスライム')+(luck<=20?.4*num('パンドラ'):0)+pirateBonus-(names[0]==='イーター'?1:0),materialMod:0,greatMultiplier:1.5+(sum('greatReward')+30*richActive.length+30*num("マリンゴースト")+25*num2("ナイトローズ")+50*num('シスターサキュバス')+frostReward+(night(ts)?25*num2('ミネルヴァ'):0)+(item==='inari'?25:0)+sorcererBonus+(names[0]==='ミツバチコック'?25:0)+25*num2('ゴールドスライム'))/100,item,customRecovery:members.map(u=>({uid:u.uid,normal:cv(u,'recover'),great:cv(u,'greatRecover')})),
+  const additionalRecruit=grade<0?0:clamp([0,.05,.1,.15,.2][grade]+(grade>=2?.2*num('シルバースライム'):0)+sum('additional')/100+luck*.001+(names[0]==='スキュラ'?.3:0)+(grade>=2?.05*num2('シーアイドル'):0)+(grade>=2&&insectCount>=2?(insectCount>=3?.30:.15)*num2('テンプハニー'):0)-.3*num('シャグマタンゴ')+.15*num('プレジャーウィッチ')+.05*highLuckCount*num2('ユメミクラゲ')-.5*num('フィナーレ')+(base.affoActive?.25*num2('アフォガート'):0)+(thresholdFactor>=1.1-1e-10?.1*num('サキュバス'):0),0,1);
+  return {riseAmp,recoveryBlocked,durgaActive,durgaRecover,cosmosActive,cosmosHigh,arcanaGreat,arcanaDrops:num('アルカナデビル'),affoActive:!!base.affoActive,affoRef:base.affoRef,arcanaRef:base.arcanaRef,finaleActive:!!base.finaleActive,finaleRateRef:base.finaleRateRef,rawGreatRate,valkyrieGreatRate,itemGreatBonus,artifactFired:[...artifactFired],artifactRefunds,arcTarget,highMagic,highLuckCount,sheepBonus,morganCostActive:!!base.morganCostActive,morganThresholdActive:!!base.morganThresholdActive,morganCostRef:base.morganCostRef,morganGreatRef:base.morganGreatRef,slot2Copies:members.map(u=>copies2(members,u)),cookCopies,dominatorTargets,timeAmp,innateShorten,fireTargets,extraPeople,raEvents,raCopies,raRefunds,grossExtraCosts,sorcererBonus,nobleActive,camazotzTarget,inariFoxActive:!!base.inariFoxActive,inariFoxRef:base.inariFoxRef,inariCopies:(species>=4||foxOnly(members))?num2('花仙妖狐'):0,yinAttack,yinMagic,lowMagic,barbarianActive,barbarianTimeRef,tentacleActive,amp,minervaTarget,eternityHigh,cosmoTribeCount,luckValues,fungastaRecovery,fungastaActive:!!base.fungastaActive,fungastaLuckRef:base.fungastaLuckRef,tropicalActive:!!base.tropicalActive,tropicalGreatRef:base.tropicalGreatRef,recruitBeforeGrade:clamp(recruit,0,1),pinkBonus,hellBonus,dropRef:base.dropRef||0,topazActive,topazGreatRef:base.topazGreatRef,maxTotal,lowMaxCount,marianneTargets,roseTargets,roseActive,metalActive,dullahanTarget,maidTargets,zeroDef,defCheck,pirateActive,idolActive,idolTransfers,preIdolEP,bossReduction,extraEvents,extraCount,extraActive,sandTargets,magmaTargets,scorpionActive,ep:Math.floor(ep),rawEp:ep,individualEP,preSleepEP,sleepTarget,silkyActive,richActive,carmillaActive,baseLuck,luck,fisherCount,greatRecruit,grade,thresholdFactor,rate,additionalRecruit,stoneOnly,recruit:grade<0?0:clamp(recruit,0,1),bossRecruit:clamp(bossRecruit,0,1),greatBossRecruit:clamp(bossRecruit+.03*num2('ホワイトバニー'),0,1),frostReward,stoneMod,greatStoneMod,resourceMod:totalResourceMod,normalDropRate,normalDropBonus:.3*num('ミミック娘')+.1*num('スコーピオン')+.2*num('ゴールドスライム')+(luck<=20?.4*num('パンドラ'):0)+pirateBonus-(names[0]==='イーター'?1:0),materialMod:0,greatMultiplier:1.5+(sum('greatReward')+30*richActive.length+30*num("マリンゴースト")+25*num2("ナイトローズ")+50*num('シスターサキュバス')+frostReward+(night(ts)?25*num2('ミネルヴァ'):0)+(item==='inari'?25:0)+sorcererBonus+(names[0]==='ミツバチコック'?25:0)+25*num2('ゴールドスライム')+(cosmosActive?(cosmosHigh?60:30)*num2('コスモス'):0)+50*(whiteCopies+(recoveryBlocked?1:0))+30*num('サニーハニィ'))/100,item,customRecovery:members.map(u=>({uid:u.uid,normal:cv(u,'recover'),great:cv(u,'greatRecover')})),
    shorten:netShorten,duration,rawTotals:totals,adjusted,raw,basicCosts,extraCosts,costs:allCosts,
    alrauneTargets:actualAl,alrauneCandidates:allowedAl,silphyActive,canStart,abilityLog:effects};
  }
@@ -391,9 +429,21 @@ const ABILITY_ENGINE=(()=>{
   const result=[];let syl=0,al=0;
   for(let i=0;i<members.length;i++){
    const u=members[i],nm=name(u),first=i===0;
-   const add=(slot,active,effect,condition='')=>{const copies=slot===2?copies2(members,u):1;result.push({uid:u.uid,name:nm,position:i+1,slot,copies,status:copies===0?'disabled':active,effect,condition:copies===0?(nm==='シープ'&&!mistDisabled(members,u)?'同名固有②は部隊で1回まで':'ミストドラゴン②により無効'):condition});};
+   const add=(slot,active,effect,condition='')=>{const copies=slot===2?copies2(members,u):1;result.push({uid:u.uid,name:nm,position:i+1,slot,copies,status:copies===0?'disabled':active,effect,condition:copies===0?(['シープ','ドゥルガー'].includes(nm)&&!mistDisabled(members,u)?'同名固有②は部隊で1回まで':'ミストドラゴン②により無効'):condition});};
    const A=(active,effect,condition)=>add(1,active,effect,condition), B=(active,effect,condition)=>add(2,active,effect,condition);
    switch(nm){
+    case 'コスモス':A(true,`正の時間・要求EP上昇量 ×${info.riseAmp}`);B(info.cosmosActive,`大成功率 +40pt／大成功報酬倍率 +${info.cosmosHigh?60:30}pt`,'最終3倍率の最大120%以上、150%で強化');break;
+    case 'エンシェント':A(i%2===0,'大成功率 −50pt／到達度要求EP −20%','奇数番');B(i%2===1,'探索時間 +20%／自身EP +40%','偶数番');break;
+    case 'アンタレス':A(true,'基本資源獲得量 +20%');B(info.duration<=96*minute,`自身攻撃 +30%${info.duration<=60*minute?'／他者攻撃 +10%':''}`,'最終時間80%以下・50%以下');break;
+    case 'ドゥルガー':A(info.durgaRecover?'end':false,'終了時全員元気 +6','3倍率全て100%');B(info.durgaActive,'全員個別EP +30%／大成功率 +30pt','補正前3能力各40%以下・部隊1回');break;
+    case '白ノ不浄':A(first,'アビリティ回復無効／大成功率 +20pt／報酬倍率 +50pt');B(true,'他者通常消費 +100%／大成功率 +20pt／報酬倍率 +50pt');break;
+    case 'アフォガート':A(true,'到達度要求EP +10%／基本勧誘 +15pt');B(info.affoActive,'到達度要求EP +30%／基本勧誘 +15pt／追加 +25pt',`固有②なしの仮要求EP ${Math.round((info.affoRef||0)*100)}%`);break;
+    case 'サキュバス':A(info.thresholdFactor>=1.1-1e-10,`基本勧誘 +15pt／追加 +10pt${info.thresholdFactor>=1.5-1e-10?'／討伐要求EP −10%／ボス勧誘 +3pt':''}`);B(info.recruitBeforeGrade>=1-1e-10,'自身EP +50%','基本勧誘100%');break;
+    case 'アルカナデビル':A('end','大成功時、追加アイテム1個');B(info.arcanaGreat>0,`大成功率 +${Math.round(info.arcanaGreat*100)}pt`,'仮通常ドロップ60%以上・基本資源110%以上');break;
+    case 'フィナーレ':A(true,'基本・追加勧誘／基本資源／大成功率 各−50');B(first&&info.finaleActive,'自身EP +75%','先頭・仮大成功率10%以下・幸運20以下');break;
+    case 'サニーハニィ':A(true,'討伐要求EP +20%／時間 −20%／大成功率 +30pt／報酬倍率 +30pt');B('end','大成功時、全員元気 +10');break;
+    case 'アストラ':A(true,'到達度要求EP +20%／時間 +20%／大成功率 +40pt');B(info.duration>=180*minute,'補正前攻撃・防御最大者に各 +60%','180分');break;
+
     case 'スライム娘': A('end','自身と部隊内の他の1人を各10回復（均等抽選）'); B(energy>=300,`大成功率 +${energy>=400?20:10}ポイント`,`部隊元気合計 ${energy} / 300・400以上`);break;
     case 'ゴブリン娘': A(raw[i][0]>=Math.max(...raw.map(x=>x[0])),'自身の攻撃力 +10%','補正前の部隊内攻撃力が最大');B(true,'強化の石獲得量 +5%');break;
     case 'マイコニド':A(true,'部隊全員の防御力 +5%');B(['森林','洞窟'].includes(stage.area),'自身の通常消費元気 −10','森林・洞窟限定');break;
@@ -537,8 +587,11 @@ const ABILITY_ENGINE=(()=>{
   const endExtraCost=(u,amount=20)=>info.endExtraReduction&&Object.hasOwn(info.endExtraReduction,u.uid)?Math.ceil(amount*(count(members,'モス娘')?.5:1)*(1-info.endExtraReduction[u.uid]/100)):extraCost(members,u,amount);
   const energyBefore=Object.fromEntries(members.map(u=>[u.uid,u.energy]));const effects=[],outcomes=[],costs=[];
   const pick=a=>a[Math.floor(rng()*a.length)];const add=(u,n,source)=>effects.push({uid:u.uid,amount:n,source});const miss=(u,reason)=>outcomes.push(`${members.indexOf(u)+1}番 ${name(u)}：${reason}`);
+  if(info.recoveryBlocked){if(['rest','luxRest','inari'].includes(info.item))members.forEach(u=>add(u,info.item==='luxRest'?20:10,ITEMS[info.item].name));for(const u of members){u.energy=Math.min(maxEnergy(u),u.energy+effects.filter(e=>e.uid===u.uid).reduce((a,e)=>a+e.amount,0));u.regenAt=ts;}return {effects,outcomes:['白ノ不浄①：アビリティによる回復無効'],energyBefore,energyAfter:Object.fromEntries(members.map(u=>[u.uid,u.energy]))};}
   const statsTotal=info.rawTotals||members.reduce((v,u)=>{baseStats(u).forEach((x,i)=>v[i]+=x);return v},[0,0,0]);
   for(const u of members){const n=name(u),k2=info.slot2Copies?.[members.indexOf(u)]??copies2(members,u);
+   if(n==='ドゥルガー'&&info.durgaRecover)members.forEach(x=>add(x,6,n+'①'));
+   if(n==='サニーハニィ'&&k2&&great)members.forEach(x=>add(x,10*k2,n+'②'));
    if(n==='スライム娘'){add(u,10,n);const others=members.filter(x=>x.uid!==u.uid);if(others.length)add(pick(others),10,n)}
    if(n==='フェアリー'){const eligible=members.filter(x=>x.uid!==u.uid&&energyBefore[x.uid]<=20);if(eligible.length)add(pick(eligible),50,n);else miss(u,'固有① 対象者なし')}
    if(n==='アルラウネ')members.forEach(x=>add(x,5,n));
