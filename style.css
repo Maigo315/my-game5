@@ -309,3 +309,10 @@ html,body{touch-action:pan-x pan-y pinch-zoom}button,summary,.nav,.char,.member{
 .explore-item-open{width:100%;text-align:left}.item-auto-list{display:grid;gap:4px;margin:8px 0}.item-auto-option{display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #ded5c5}.item-auto-option input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#8c674b}.item-auto-option span{min-width:0}.item-auto-option small{display:block;font-size:.8rem;color:inherit;opacity:.8}.trade-item-detail{background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important;text-align:left;padding:2px 0!important;font-weight:700;white-space:normal}.trade-item-detail:hover{text-decoration:underline}
 
 .char-art .tribe-icon.multi-tribe{width:auto;min-width:18px;padding:1px 3px;white-space:nowrap;}
+
+/* beta.3: reward cards and item history */
+.reward-content .reward-unit{position:relative;display:block;width:100%;min-width:0;padding:6px;background:#f4f0e3;color:inherit;border:1px solid #dfd6c1;border-radius:10px;text-align:center;font-size:12px;overflow-wrap:anywhere;touch-action:manipulation;align-self:stretch}
+.reward-unit:focus-visible,.reward-item-link:focus-visible{outline:2px solid #598d6c;outline-offset:2px}
+.reward-new{position:absolute;z-index:2;top:5px;right:5px;background:#a55b22;color:white;border-radius:5px;padding:2px 5px;font-size:10px;font-weight:800;letter-spacing:.04em;pointer-events:none}
+.reward-item-used{font-size:12px;margin:6px 0}
+.reward-item-link{display:inline-block;background:#f4f0e3;color:#365f43;border:1px solid #d7d4bc;padding:5px 7px;font-size:12px;max-width:100%;white-space:normal;text-align:left}
