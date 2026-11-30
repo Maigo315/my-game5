@@ -2,22 +2,55 @@
 // v0.5: カスタム抽選、探索アイテム、交易所のデータと共通処理。
 const RARITIES=['C','UC','R','SR','UR'], RARITY_NAMES=['コモン','アンコモン','レア','スーパーレア','ウルトラレア'], RARITY_RATES=[40,30,20,7,3];
 const steps=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
-const standard=[[3,4],[5,6],[7,8],[9],[10]], regional=[steps(5,7),steps(8,10),[11,12],[13,14],[15]], special=[[],[],[1],[2],[3]];
+const standard=[[3,4],[5,6],[7,8],[9],[10]], special=[[],[],[1],[2],[3]];
 const CUSTOM={};
-function def(id,label,values,unit='%',area=false){CUSTOM[id]={id,label,values,unit,area}}
-for(const [i,n] of ['攻撃力','防御力','魔法力'].entries()){def('stat'+i,n+'+',standard);def('areaStat'+i,n+'+',regional,'%',true)}
-def('ep','実効EP+',[[1],[2],[3],[],[4]]);def('areaEp','実効EP+',[[2,3],[4,5],[6],[7],[8]],'%',true);
+function def(id,label,values,unit='%'){CUSTOM[id]={id,label,values,unit}}
+for(const [i,n] of ['攻撃力','防御力','魔法力'].entries())def('stat'+i,n+'+',standard);
+def('ep','実効EP+',[[1],[2],[3],[],[4]]);
 def('recruit','基本勧誘率+',standard,'pt');def('additional','追加勧誘率+',standard,'pt');def('boss','ボス勧誘率+',special,'pt');
 def('recover','探索終了時 自身の元気+',[[1],[2],[3],[4],[5]],'');def('regen','待機時 元気回復速度+',[[10],[15],[20],[25],[30]]);def('extra','アビリティ追加消費元気−',[[10],[20],[30],[40],[50]]);def('greatRecover','大成功時 自身の元気+',[[5,6],[7],[8],[9],[10]],'');def('basic','探索基本消費元気−',special,'');
 def('fast','探索時間−',standard);def('slow','探索時間+',[[3,4,5,6],[7,8,9,10],[],[],[]]);def('threshold','到達度要求EP−',[[1],[2],[3],[4],[5]]);
-def('great','大成功率+',standard,'pt');def('stone','強化の石獲得量+',standard);def('material','拠点資材獲得量+',standard);def('greatReward','大成功時報酬倍率+',[[10],[15],[20],[25],[30]],'pt');
+def('great','大成功率+',standard,'pt');def('resource','基本資源獲得量+',standard);def('greatReward','大成功時報酬倍率+',[[10],[15],[20],[25],[30]],'pt');
 for(const [id,label] of Object.entries({full:'渾身',low:'背水',unity:'団結',solo:'孤高',quick:'早業',careful:'入念'}))def(id,label+'+',special,'');
-const customList=u=>[...(u.custom||[]),...(researchSlotOpen(u)?[u.researchCustom]:[])].filter(Boolean), cv=(u,id,area)=>customList(u).filter(a=>a.id===id&&(!CUSTOM[id].area||a.area===area)).reduce((n,a)=>n+a.value,0);
-const customKey=a=>a.id+(a.area?'|'+a.area:'');
-function customText(a){if(!a)return '未習得';const d=CUSTOM[a.id];return `${a.area?a.area+'探索時、':''}${d.label}${a.value}${d.unit}`}
-function customHelp(a){if(!a)return '';const v=a.value;return ({full:`開始時元気割合に比例し自身EP最大+${4*v}%`,low:`開始時元気減少割合に比例し自身EP最大+${5*v}%`,unity:`同種族の他の1人につき自身EP+${v+1}%`,solo:`同種族の他の仲間がいなければ自身EP+${3*v}%`,quick:`短縮10%につき大成功率+${.5+.5*v}pt`,careful:`延長10%につき自身EP+${[0,3,5,8][v]}%、大成功率+${v+1}pt`})[a.id]||''}
+const customList=u=>[...(u.custom||[]),...(researchSlotOpen(u)?[u.researchCustom]:[])].filter(Boolean), cv=(u,id)=>customList(u).filter(a=>a.id===id).reduce((n,a)=>n+a.value,0);
+const customKey=a=>a.id;
+function customText(a){if(!a)return '未習得';const d=CUSTOM[a.id];return `${d.label}${a.value}${d.unit}`}
+function customHelp(a){if(!a)return '';const v=a.value;return ({resource:'強化の石・拠点資材・交易ptの基本報酬に適用（ボス固定・固有追加報酬は除く）',full:`開始時元気割合に比例し自身EP最大+${4*v}%`,low:`開始時元気減少割合に比例し自身EP最大+${5*v}%`,unity:`同種族の他の1人につき自身EP+${v+1}%`,solo:`同種族の他の仲間がいなければ自身EP+${3*v}%`,quick:`短縮10%につき大成功率+${.5+.5*v}pt`,careful:`延長10%につき自身EP+${[0,3,5,8][v]}%、大成功率+${v+1}pt`})[a.id]||''}
 function weightedIndex(weights,rng=Math.random){let r=rng()*weights.reduce((s,v)=>s+v,0);for(let i=0;i<weights.length;i++){r-=weights[i];if(r<0)return i}return weights.length-1}
-function rollCustom(u,slot=0,s=state,rng=Math.random){const areas=[...new Set(STAGES.filter(t=>(s.stageUnlocked||['grass']).includes(t.id)).map(t=>t.area))];if(!areas.length)areas.push('草原');const excluded=new Set(customSlotIndices(u).filter(i=>i!==slot).map(i=>customSlotGet(u,i)).filter(Boolean).map(customKey));const pools=RARITIES.map((_,r)=>Object.values(CUSTOM).filter(d=>d.values[r].length&&(d.area?areas.some(a=>!excluded.has(d.id+'|'+a)):!excluded.has(d.id))));const r=weightedIndex(RARITY_RATES.map((w,i)=>pools[i].length?w:0),rng),d=pools[r][Math.floor(rng()*pools[r].length)];const a={id:d.id,rarity:r,value:d.values[r][Math.floor(rng()*d.values[r].length)]};if(d.area){const choices=areas.filter(x=>!excluded.has(d.id+'|'+x));a.area=choices[Math.floor(rng()*choices.length)]}return a}
+// レアリティ先行・有効系統均等・等級内数値均等。同一個体の他枠との重複は不可。
+function customPool(r,excluded){return Object.values(CUSTOM).filter(d=>d.values[r]?.length&&!excluded.has(d.id));}
+function rollCustomAtRarity(r,excluded,rng=Math.random){const pool=customPool(r,excluded),d=pool[Math.floor(rng()*pool.length)];return {id:d.id,rarity:r,value:d.values[r][Math.floor(rng()*d.values[r].length)]};}
+function rollCustom(u,slot=0,s=state,rng=Math.random){const indices=[...u.custom.keys(),...((s?.research?.[u.cid]||0)>=200?[3]:[])];const excluded=new Set(indices.filter(i=>i!==slot).map(i=>customSlotGet(u,i)).filter(Boolean).map(customKey));const r=weightedIndex(RARITY_RATES.map((w,i)=>customPool(i,excluded).length?w:0),rng);return rollCustomAtRarity(r,excluded,rng);}
+const legacyResource=a=>a&&(a.id==='stone'||a.id==='material');
+const legacyArea=a=>a&&['areaStat0','areaStat1','areaStat2','areaEp'].includes(a.id);
+// beta.4: 既存能力を先に確保してから廃止枠を同レアリティで抽選する。
+function migrateCustomV2(s,rng=Math.random){
+ if(s.customVersion===2)return s;
+ // 旧探索の終了時追加消費は当時のカスタム軽減率で処理する。
+ const byUid=new Map(s.units.map(u=>[u.uid,u]));
+ for(const t of s.teams){const e=t.explore;if(!e?.info||e.info.endExtraReduction)continue;
+  e.info.endExtraReduction=Object.fromEntries((e.ids||t.party||[]).map(uid=>{const u=byUid.get(uid);return [uid,[...(u?.custom||[]),...((s.research?.[u?.cid]||0)>=200?[u.researchCustom]:[])].filter(a=>a?.id==='extra').reduce((n,a)=>n+a.value,0)];}));
+ }
+ for(const u of s.units){
+  const indices=[...u.custom.keys(),...(u.researchCustom?[3]:[])];
+  const resourceSlots=indices.filter(i=>legacyResource(customSlotGet(u,i))).sort((i,j)=>{const a=customSlotGet(u,i),b=customSlotGet(u,j);return b.rarity-a.rarity||b.value-a.value||i-j;});
+  if(resourceSlots.length){const i=resourceSlots[0],a=customSlotGet(u,i);customSlotSet(u,i,{id:'resource',rarity:a.rarity,value:a.value});}
+  const excluded=new Set(indices.map(i=>customSlotGet(u,i)).filter(a=>a&&Object.hasOwn(CUSTOM,a.id)).map(customKey));
+  // 資源の重複分を先に解消してから、地域限定能力を枠番号順に移行。
+  const redo=[...resourceSlots.slice(1),...indices.filter(i=>legacyArea(customSlotGet(u,i)))];
+  for(const i of redo){const old=customSlotGet(u,i),next=rollCustomAtRarity(old.rarity,excluded,rng);customSlotSet(u,i,next);excluded.add(next.id);}
+ }
+ // メダル消費済みで未確定の抽選も保持。廃止・重複候補だけ同等級で置換する。
+ const p=s.pendingRoll;
+ if(p){const u=s.units.find(u=>u.uid===p.uid);if(u){
+  p.old=customSlotGet(u,p.slot)||null;
+  const indices=[...u.custom.keys(),...(u.researchCustom?[3]:[])];
+  const excluded=new Set(indices.filter(i=>i!==p.slot).map(i=>customSlotGet(u,i)).filter(Boolean).map(customKey));
+  if(legacyResource(p.next))p.next={id:'resource',rarity:p.next.rarity,value:p.next.value};
+  if(legacyArea(p.next)||excluded.has(p.next.id))p.next=rollCustomAtRarity(p.next.rarity,excluded,rng);
+ }}
+ s.customVersion=2;return s;
+}
 function initCustom(u,s=state){if(!Array.isArray(u.custom)){u.custom=[null];if(ch(u.cid).boss||Math.random()<.5)u.custom[0]=rollCustom(u,0,s)}u.luckUsed||=0;return u}
 const luckOf=u=>ch(u.cid).lv1[3]+(u.luckUsed||0);
 const ITEMS={ticket:{name:'ご褒美チケット',price:300,desc:'元気50回復'},medal:{name:'アドバンスメダル',price:2000,desc:'カスタムアビリティを1回抽選'},clock:{name:'聖獣の懐中時計',price:1000,desc:'全部隊の探索を即時完了・自動周回解除'},candy:{name:'まっさらキャンディ',price:2000,desc:'育成初期化・資源返却（メダルは返却なし）'},bloom:{name:'開花の証',price:50000,desc:'通常カスタム枠+1（通常最大3枠・研究枠は別）'},fruit:{name:'幸運の果実',sell:10000,desc:'幸運+1（永続）'},honey:{name:'甘い蜜',sell:100,desc:'元気20回復'},milk:{name:'おいしいミルク',sell:1000,desc:'最大元気+5（永続）'}};
