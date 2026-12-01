@@ -2,13 +2,37 @@
 // v0.7.6 成長共鳴。unit.level / cap は常に実育成値。
 const RESONANCE_CT=6*3600000;
 function resonanceNormal(s=state){return STAGES.some(x=>x.unlockFrom&&s.stageUnlocked.includes(x.id));}
-// 価格は整数比で計算し、各枠ごとに四捨五入（旧2.5倍も差額還元用に保持）。
-const RESONANCE_PRICE_VERSION=2;
-function resonancePriceBig(count,legacy=false){if(!Number.isInteger(count)||count<2||count>64)return null;const n=BigInt(count-2),d=(legacy?2n:5n)**n;return (10000n*(legacy?5n:9n)**n+d/2n)/d;}
+// 各枠の価格は整数比で計算し、その枠ごとに四捨五入。旧価格も移行用に保持。
+const RESONANCE_PRICE_VERSION=3;
+function resonancePriceBig(count,version=RESONANCE_PRICE_VERSION){
+ // 全価格世代の安全整数上限を十分に超える範囲で、不正な巨大指数のみ防ぐ。
+ if(!Number.isInteger(count)||count<2||count>512)return null;
+ const n=BigInt(count-2);let numerator,denominator;
+ if(version<2){numerator=10000n*5n**n;denominator=2n**n;}
+ else if(version===2||count<8){numerator=10000n*9n**n;denominator=5n**n;}
+ else{const m=BigInt(count-7);numerator=10000n*9n**5n*11n**m;denominator=5n**5n*10n**m;}
+ return (numerator+denominator/2n)/denominator;
+}
 function resonancePrice(count){const v=resonancePriceBig(count);return v!==null&&v<=BigInt(Number.MAX_SAFE_INTEGER)?Number(v):null;}
 // 極端な旧セーブで安全整数上限を超える場合にも、差額を捨てず繰越す。
 function creditResonanceRefund(s){const pending=BigInt(s.resonanceRefundPending||'0');if(pending<=0n||!Number.isSafeInteger(s.trade?.pt)||s.trade.pt<0)return 0;const room=BigInt(Number.MAX_SAFE_INTEGER-s.trade.pt),credit=pending<room?pending:room;s.trade.pt+=Number(credit);const left=pending-credit;if(left)s.resonanceRefundPending=String(left);else delete s.resonanceRefundPending;return Number(credit);}
-function migrateResonancePrice(s){if(s.resonancePriceVersion===RESONANCE_PRICE_VERSION)return s;let refund=0n;for(let count=2;count<(s.resonance?.slots.length||0);count++){const old=resonancePriceBig(count,true),next=resonancePriceBig(count);if(old===null||old>BigInt(Number.MAX_SAFE_INTEGER)||next===null)break;refund+=old-next;}s.resonancePriceVersion=RESONANCE_PRICE_VERSION;if(refund>0n){s.resonanceRefundPending=String(refund);const credited=creditResonanceRefund(s);s.history||=[];s.history.unshift(`成長共鳴の価格改定：購入済み枠の差額 ${num(credited)}pt を還元${s.resonanceRefundPending?'（残額は繰越）':''}`);}return s;}
+function migrateResonancePrice(s){
+ if(s.resonancePriceVersion===RESONANCE_PRICE_VERSION)return s;
+ const oldVersion=s.resonancePriceVersion===2?2:1;let refund=0n;
+ for(let count=2;count<(s.resonance?.slots.length||0);count++){
+  const old=resonancePriceBig(count,oldVersion),next=resonancePriceBig(count);
+  if(old===null||old>BigInt(Number.MAX_SAFE_INTEGER)||next===null)break;
+  refund+=old-next;
+ }
+ s.resonancePriceVersion=RESONANCE_PRICE_VERSION;
+ if(refund>0n){
+  // 旧改定時に未還元だった分を上書きせず加算する。
+  s.resonanceRefundPending=String(BigInt(s.resonanceRefundPending||'0')+refund);
+  const credited=creditResonanceRefund(s);s.history||=[];
+  s.history.unshift(`成長共鳴の価格改定：購入済み枠の差額 ${num(credited)}pt を還元${s.resonanceRefundPending?'（残額は繰越）':''}`);
+ }
+ return s;
+}
 function resonanceMaxSlots(){let n=2;while(resonancePrice(n)!==null)n++;return n;}
 function initResonance(s){const old=s.resonance,seen=new Set(),ids=new Set(s.units.map(u=>u.uid));const slots=Array.isArray(old?.slots)?old.slots.slice(0,resonanceMaxSlots()).map(x=>{const uid=typeof x?.uid==='string'&&ids.has(x.uid)&&!seen.has(x.uid)?x.uid:null;if(uid)seen.add(uid);return {uid,readyAt:uid?0:Number.isFinite(x?.readyAt)?Math.max(0,x.readyAt):0};}):[];s.resonance={unlocked:resonanceNormal(s),slots:[],seenIntro:old?.seenIntro===true};if(s.resonance.unlocked){while(slots.length<2)slots.push({uid:null,readyAt:0});s.resonance.slots=slots;reconcileResonance(s,false);}return s;}
 function resonanceUnlocked(){return !!state?.resonance?.unlocked;}
