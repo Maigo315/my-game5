@@ -20,7 +20,10 @@ function weightedIndex(weights,rng=Math.random){let r=rng()*weights.reduce((s,v)
 // レアリティ先行・有効系統均等・等級内数値均等。同一個体の他枠との重複は不可。
 function customPool(r,excluded){return Object.values(CUSTOM).filter(d=>d.values[r]?.length&&!excluded.has(d.id));}
 function rollCustomAtRarity(r,excluded,rng=Math.random){const pool=customPool(r,excluded),d=pool[Math.floor(rng()*pool.length)];return {id:d.id,rarity:r,value:d.values[r][Math.floor(rng()*d.values[r].length)]};}
-function rollCustom(u,slot=0,s=state,rng=Math.random){const indices=[...u.custom.keys(),...((s?.research?.[u.cid]||0)>=200?[3]:[])];const excluded=new Set(indices.filter(i=>i!==slot).map(i=>customSlotGet(u,i)).filter(Boolean).map(customKey));const r=weightedIndex(RARITY_RATES.map((w,i)=>customPool(i,excluded).length?w:0),rng);return rollCustomAtRarity(r,excluded,rng);}
+function customExcluded(u,slot,s=state){return new Set(customSlotIndices(u,s).filter(i=>i!==slot).map(i=>customSlotGet(u,i)).filter(Boolean).map(customKey));}
+function rollCustom(u,slot=0,s=state,rng=Math.random){const excluded=customExcluded(u,slot,s);const r=weightedIndex(RARITY_RATES.map((w,i)=>customPool(i,excluded).length?w:0),rng);return rollCustomAtRarity(r,excluded,rng);}
+// 更新前にメダル消費済みの重複候補だけを同レアリティで一度置換。習得済み能力は維持。
+function migratePendingAngelRoll(s,rng=Math.random){const p=s.pendingRoll;if(!p)return s;const u=s.units.find(u=>u.uid===p.uid);if(!u||!isAngelResearch(u.cid)||!p.next)return s;const excluded=customExcluded(u,p.slot,s);if(excluded.has(p.next.id))p.next=rollCustomAtRarity(p.next.rarity,excluded,rng);return s;}
 const legacyResource=a=>a&&(a.id==='stone'||a.id==='material');
 const legacyArea=a=>a&&['areaStat0','areaStat1','areaStat2','areaEp'].includes(a.id);
 // beta.4: 既存能力を先に確保してから廃止枠を同レアリティで抽選する。
