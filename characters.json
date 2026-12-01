@@ -4044,7 +4044,8 @@
     "image": "assets/c153.webp",
     "researchValue": 16,
     "ultraRare": true,
-    "recruitWeight": 0.2
+    "recruitWeight": 0.2,
+    "noResonance": true
   },
   {
     "name": "エターナル・ペイン",
@@ -4434,5 +4435,159 @@
     "image": "assets/c167.webp",
     "researchValue": 5,
     "boss": true
+  },
+  {
+    "name": "ミカエラ",
+    "tribe": "天使",
+    "growth": "超晩成",
+    "lv1": [
+      21,
+      15,
+      26,
+      20,
+      120
+    ],
+    "lv100": [
+      410,
+      330,
+      500,
+      20,
+      120
+    ],
+    "abilities": [
+      "種族が重複していないなら、全員のEP+10%。大成功率+40%。",
+      "元気を回復する固有アビリティを持つキャラ全員のEP+30%。"
+    ],
+    "id": "c168",
+    "image": "assets/c168.webp",
+    "researchValue": 2,
+    "wing": "光天使の羽",
+    "noResonance": true,
+    "noCandy": true,
+    "freeResearchSlot": true
+  },
+  {
+    "name": "アモリエラ",
+    "tribe": "天使",
+    "growth": "超晩成",
+    "lv1": [
+      18,
+      13,
+      29,
+      27,
+      120
+    ],
+    "lv100": [
+      380,
+      310,
+      530,
+      27,
+      120
+    ],
+    "abilities": [
+      "幸運値合計が100以上なら、先頭と2番目のキャラのEP+30%、幸運値+20。",
+      "先頭と2番目のキャラは幸運値に応じ、受ける正の固有ステータス補正量アップ（20以下で1倍、50以上で2倍）。"
+    ],
+    "id": "c169",
+    "image": "assets/c169.webp",
+    "researchValue": 2,
+    "wing": "愛天使の羽",
+    "noResonance": true,
+    "noCandy": true,
+    "freeResearchSlot": true
+  },
+  {
+    "name": "グラディエラ",
+    "tribe": "天使",
+    "growth": "超晩成",
+    "lv1": [
+      28,
+      25,
+      6,
+      16,
+      120
+    ],
+    "lv100": [
+      550,
+      490,
+      180,
+      16,
+      120
+    ],
+    "abilities": [
+      "補正前攻撃力合計が最大なら、自身の攻撃力+100%、防御力+50%。",
+      "最終到達度要求EPの100%からの増加1ポイントにつき、自身の攻撃力+4%。"
+    ],
+    "id": "c170",
+    "image": "assets/c170.webp",
+    "researchValue": 2,
+    "wing": "闘天使の羽",
+    "noResonance": true,
+    "noCandy": true,
+    "freeResearchSlot": true
+  },
+  {
+    "name": "サナティエラ",
+    "tribe": "天使",
+    "growth": "超晩成",
+    "lv1": [
+      23,
+      14,
+      21,
+      9,
+      120
+    ],
+    "lv100": [
+      460,
+      320,
+      440,
+      9,
+      120
+    ],
+    "abilities": [
+      "編成中の部隊は待機中の自然回復が停止。全員の基本消費元気-5。",
+      "開始前元気50%以下のキャラは、元気が少ないほどEPアップ（50%で+10%、0%で+60%）。"
+    ],
+    "id": "c171",
+    "image": "assets/c171.webp",
+    "researchValue": 2,
+    "tribes": [
+      "天使",
+      "アンデッド"
+    ],
+    "wing": "死天使の羽",
+    "noResonance": true,
+    "noCandy": true,
+    "freeResearchSlot": true
+  },
+  {
+    "name": "ヴィクテラ",
+    "tribe": "天使",
+    "growth": "超晩成",
+    "lv1": [
+      25,
+      21,
+      21,
+      13,
+      120
+    ],
+    "lv100": [
+      480,
+      420,
+      420,
+      13,
+      120
+    ],
+    "abilities": [
+      "ボス討伐要求EP130%以上なら、自身のEP+200%、基本勧誘率・追加勧誘率・大成功率各-100ポイント。",
+      "終了時専用能力を除く条件不成立の固有能力枠1個につき、全員のEPと通常消費元気+20%。"
+    ],
+    "id": "c172",
+    "image": "assets/c172.webp",
+    "researchValue": 2,
+    "wing": "明星の羽",
+    "noResonance": true,
+    "noCandy": true,
+    "freeResearchSlot": true
   }
 ]
