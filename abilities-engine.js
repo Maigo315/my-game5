@@ -1,5 +1,5 @@
 'use strict';
-/* v0.10.0-alpha.6: 173種の固有能力346枠（内部試験176種）。ゲーム固有の端数・同率処理は README の仮ルール参照。 */
+/* v0.10.0-alpha.8: 173種の固有能力346枠（内部試験176種）。ゲーム固有の端数・同率処理は README の仮ルール参照。 */
 const ABILITY_ENGINE=(()=>{
  const minute=60000;
  const count=(members,n)=>members.filter(u=>ch(u.cid).name===n).length;
@@ -24,7 +24,7 @@ const ABILITY_ENGINE=(()=>{
  const count2=(members,n)=>members.reduce((a,u)=>a+(name(u)===n?copies2(members,u):0),0);
  // 終了時専用枠は開始時の条件不成立に数えない。混合枠は開始時効果で判定。
  const endOnly=new Set(['魔戦士:1','セラフ:2','ドゥルガー:1','アルカナデビル:1','サニーハニィ:2','スライム娘:1','犬娘:1','フェアリー:1','エルフ:2','ナメクジ娘:1','デーモン:2','ロイド:1','ロイド:2','メイドデビル:2','ミツバチ娘:1','メイドミノタウロス:1','メイドミノタウロス:2','シルキー:1','フォレストメイジ:1','スリーピィ:2','フォレストリッチ:2','フィッシャースライム:1','フィッシャースライム:2','ホワイトバニー:2','ハンマーゴブリン:2','モモイロナメクジ:1','カーミラ:2','シスターサキュバス:2','デザートドッグ:1','ホワイトバニー:2','ユキヒョウ娘:1','メイドスキュラ:2','マリアンヌ:2','ティターニア:2','ファンガスタ:2','エメラルド:1','エタニティ:1','シャグマタンゴ:2','カマソッツ:2','上級妖狐:2','ノーブルブラッド:2','花仙妖狐:2','ラー:1','ミツバチコック:2','大和蜘蛛:1','ヴァンパイア:2','ルミア:2']);
- const unconditionalFailuresExcluded=new Set(['ウサギ娘:2','モス娘:1','ミミック娘:1','スコーピオン:1','マーメイド:2','キラールビー:1']);
+ const unconditionalNoEffect=new Set(['ウサギ娘:2','モス娘:1','ミミック娘:1','スコーピオン:1','マーメイド:2','キラールビー:1']);
  const recoveryNames=new Set(['ドゥルガー','魔戦士','サニーハニィ','セラフ','ケツァルコアトル','スライム娘','フェアリー','アルラウネ','エルフ','ナメクジ娘','デーモン','ロイド','メイドデビル','メイドミノタウロス','シルキー','フォレストメイジ','スリーピィ','フォレストリッチ','モモイロナメクジ','カーミラ','シスターサキュバス','デザートドッグ','ユキヒョウ娘','メイドスキュラ','マリアンヌ','ナイトローズ','ティターニア','シャグマタンゴ','ファンガスタ','エメラルド','エタニティ','カマソッツ','上級妖狐','ノーブルブラッド','ミツバチコック','大和蜘蛛','ヴァンパイア','ラー','アーティファクト','ルミア','ルミア（礼装）']);
  const noOverlap=members=>{const all=members.flatMap(tribes);return new Set(all).size===all.length;};
  const urdConditions=info=>[info.luck>=100,info.rate>=.8-1e-10,info.thresholdFactor>=1.3-1e-10,1-info.bossReduction>=1.2-1e-10,info.duration>=156*minute,info.duration<=60*minute,info.recruit>=1-1e-10,info.additionalRecruit>=.5-1e-10];
@@ -88,7 +88,7 @@ const ABILITY_ENGINE=(()=>{
   // ドロップ参照能力は共通の仮計算（両者無効）を使用。各段階でトパーズ①なしの大成功率を評価。
   if(base.victorFailures===undefined&&num2('ヴィクテラ')){
    const ref=evaluate(members,stage,ts,alrauneTargets,{...base,victorFailures:0});
-   const failures=statuses(members,stage,ts,ref).filter(x=>x.status===false&&!endOnly.has(x.name+':'+x.slot)&&!unconditionalFailuresExcluded.has(x.name+':'+x.slot)&&!(x.name==='ヴィクテラ'&&x.slot===2)&&x.name!=='イロディオン');
+   const failures=statuses(members,stage,ts,ref).filter(x=>x.status===false&&!endOnly.has(x.name+':'+x.slot)&&!(x.name==='ヴィクテラ'&&x.slot===2)&&x.name!=='イロディオン');
    return evaluate(members,stage,ts,alrauneTargets,{...base,victorFailures:failures.length,victorFailureSlots:failures.map(x=>({uid:x.uid,slot:x.slot,name:x.name}))});
   }
   if(base.urdConditions===undefined&&members.some(u=>name(u)==='ウルズ'&&u.level>=99&&copies2(members,u))){
@@ -376,7 +376,7 @@ const ABILITY_ENGINE=(()=>{
    addMod[0][index]+=(.1*num('デーモン')+.3*num('テーラーアラクネ'))*ampFor(0);
    addMod[0][0]+=(.1*num('ハンマーゴブリン'))*ampFor(0);
    if(names[0]==='クィーンスライム')for(const u of members.slice(1).filter(x=>has(x,'スライム')))effects.push(`クィーンスライム：${name(u)} の固有②を${copies2(members,u)}回適用`);
-   if(num2('テーラーアラクネ')&&names[0]!=='テーラーアラクネ')effects.push(`テーラーアラクネ：先頭 ${names[0]} の固有②を${copies2(members,members[0])}回適用`);
+   if(num2('テーラーアラクネ')&&names[0]!=='テーラーアラクネ')effects.push(`テーラーアラクネ：先頭 ${names[0]} の固有②${forbidden2.has(names[0])||['シープ','ドゥルガー'].includes(names[0])?'は追加適用不可':copies2(members,members[0])===0?'は無効':`を${copies2(members,members[0])}回適用`}`);
    addMod[0][0]+=(.2*silphyActive)*ampFor(0);
    addMod[0][1]-=.2*silphyActive;
    addMod[0][2]+=(.2*silphyActive)*ampFor(0);
@@ -544,24 +544,28 @@ const ABILITY_ENGINE=(()=>{
   const result=[];let syl=0,al=0;
   for(let i=0;i<members.length;i++){
    const u=members[i],nm=name(u),first=i===0;
-   const add=(slot,active,effect,condition='')=>{const copies=slot===2?(info.slot2Copies?.[i]??copies2(members,u)):(info.slot1Copies?.[i]??1);result.push({uid:u.uid,name:nm,position:i+1,slot,copies,status:copies===0?'disabled':active,effect,condition:copies===0?(['シープ','ドゥルガー'].includes(nm)&&!mistDisabled(members,u)?'同名固有②は部隊で1回まで':'ミストドラゴン②により無効'):condition});};
-   const A=(active,effect,condition)=>add(1,active,effect,condition), B=(active,effect,condition)=>add(2,active,effect,condition);
+   const add=(slot,active,effect,condition='',noEffect='')=>{const copies=slot===2?(info.slot2Copies?.[i]??copies2(members,u)):(info.slot1Copies?.[i]??1);
+    // 常時補正の適用先・報酬枠がないだけなら、条件不成立ではない。
+    if(active===false&&unconditionalNoEffect.has(nm+':'+slot)){active=true;noEffect=nm==='モス娘'?'追加消費なし（軽減対象なし）':['ウサギ娘','キラールビー'].includes(nm)?'ボスなし':'対象となる通常抽選なし';}
+    result.push({uid:u.uid,name:nm,position:i+1,slot,copies,status:copies===0?'disabled':active,effect,condition:copies===0?(['シープ','ドゥルガー'].includes(nm)&&!mistDisabled(members,u)?'同名固有②は部隊で1回まで':'ミストドラゴン②により無効'):condition,...(copies>0&&active===true&&noEffect?{noEffect}: {})});};
+   const A=(active,effect,condition,noEffect)=>add(1,active,effect,condition,noEffect), B=(active,effect,condition,noEffect)=>add(2,active,effect,condition,noEffect);
+   const blocked2=j=>forbidden2.has(names[j])||['シープ','ドゥルガー'].includes(names[j])?'対象の固有②は追加適用不可':info.slot2Copies?.[j]===0?'対象の固有②は無効':'';
    switch(nm){
-    case 'ミカエラ':A(info.mikaActive,'全員EP +10%／大成功率 +40pt','種族重複なし');B(members.some(x=>recoveryNames.has(name(x))),'固有回復能力所持者EP +30%');break;
+    case 'ミカエラ':A(info.mikaActive,'全員EP +10%／大成功率 +40pt','種族重複なし');B(true,'固有回復能力所持者EP +30%','',members.some(x=>recoveryNames.has(name(x)))?'':'対象者なし');break;
     case 'アモリエラ':A(info.amoriActive,'先頭・2番のEP +30%／幸運 +20','全アモリエラ①なしの仮幸運100以上');B(true,'先頭・2番の正の固有補正増幅','幸運20〜50で1〜2倍・加算');break;
-    case 'グラディエラ':A(isTop(total,0),'自身攻撃 +100%／防御 +50%');B(info.thresholdFactor>1+1e-10,`自身攻撃 +${Math.round(Math.max(0,info.thresholdFactor-1)*400)}%`,'最終到達度要求EP100%超');break;
+    case 'グラディエラ':A(isTop(total,0),'自身攻撃 +100%／防御 +50%');B(true,`自身攻撃 +${Math.round(Math.max(0,info.thresholdFactor-1)*400)}%`,'最終到達度要求EPの100%からの増加量に比例',info.thresholdFactor>1+1e-10?'':'増加量なし');break;
     case 'サナティエラ':A(true,'自然回復停止／全員通常消費 −5');B(members.some(x=>x.energy/maxEnergy(x)<=.5),'各個体の低元気に応じEP +10〜60%');break;
-    case 'ヴィクテラ':A(info.victorActive,'自身EP +200%／基本・追加勧誘・大成功率 各−100pt','仮討伐要求EP130%以上');B(info.victorFailures>0,`不成立${info.victorFailures}枠／全員EP・通常消費 +${20*info.victorFailures}%`,(info.victorFailureSlots||[]).map(x=>x.name+'固有'+x.slot).join('、'));break;
+    case 'ヴィクテラ':A(info.victorActive,'自身EP +200%／基本・追加勧誘・大成功率 各−100pt','仮討伐要求EP130%以上');B(info.victorFailures>0,`不成立${info.victorFailures}枠／全員EP・通常消費 +${20*info.victorFailures}%`,'固有②適用前の仮計算：'+((info.victorFailureSlots||[]).map(x=>x.name+'固有'+x.slot).join('、')||'不成立なし'));break;
     case 'ルミア':A(true,'大成功率 +15pt');B('end','大成功時全員元気 +5');break;
     case 'ルミア（礼装）':A(true,`大成功率 +15pt${info.rate>=1-1e-10?'／全員EP +10%':info.rate>=.8-1e-10?'／自身EP +10%':''}`);B(true,'大成功報酬 +30pt／大成功時全員元気 +6');break;
     case 'ウルズ':A(first,'探索報酬 +30%（限定報酬・返却等除外）');B(u.level>=99&&info.urdConditions?.some(Boolean),`成立${(info.urdConditions||[]).filter(Boolean).length}条件／全員EP +${15*(info.urdConditions||[]).filter(Boolean).length}%`,'実Lv99以上・固有②なしの仮計算');break;
     case 'スキュライト':{const k=members.filter(x=>anyTribe(x,['水棲','天使'])).length;A(true,`大成功率 +${k*10}pt${k>=3?'／大成功報酬 +40pt':''}`);B(info.defCheck[i]===Math.min(...info.defCheck),'他の全員の防御 +30%');break;}
-    case 'キラービー':A(info.thresholdFactor>=1.3-1e-10,'討伐要求EP −10%');B(members.some(x=>has(x,'虫')&&name(x)!=='キラービー'),'キラービー以外の虫1体につき自身攻撃 +20%');break;
+    case 'キラービー':A(info.thresholdFactor>=1.3-1e-10,'討伐要求EP −10%');B(true,'キラービー以外の虫1体につき自身攻撃 +20%','',members.some(x=>has(x,'虫')&&name(x)!=='キラービー')?'':'対象0体');break;
     case '泡沫姫':A(!!info.bubbleZero?.[i],'討伐要求EP −10%／他の全員の幸運 +10');B(first,'自身EP0／大成功率 +50pt');break;
     case '魔戦士':A('end','大成功時全員元気 −5／非大成功時 +7');B(info.warriorActive,'自身攻撃・防御 +50%／全員幸運 −10');break;
     case 'インドラ':A(true,`自身の正の固有補正 ×${info.ampPer?.[i]??2}`);B(first,'自身EP +10%');break;
-    case 'トラジェディ':A([1,2].includes(i),'自身EP −80%／直前の固有①・②適用回数 +1');B(!info.tragedyShort||(i!==3&&members.length===4&&!forbidden2.has(names[3])&&!['シープ','ドゥルガー'].includes(names[3])&&info.slot2Copies?.[3]>0),info.tragedyShort?'4番目の固有②適用回数 +1':'自身EP +30%','追加適用前の仮探索時間で判定');break;
-    case 'ジェネラル':A(first,'到達度要求EP +40%／討伐要求EP −10%');B(info.thresholdFactor>=1.5-1e-10&&raw.some(v=>v[0]>v[2]),'補正前攻撃＞魔法の全員の攻撃・防御 +25%','最終到達度要求EP150%');break;
+    case 'トラジェディ':A([1,2].includes(i),'自身EP −80%／直前の固有①・②適用回数 +1');B(!info.tragedyShort||(i!==3&&members.length===4),info.tragedyShort?'4番目の固有②適用回数 +1':'自身EP +30%','追加適用前の仮探索時間で判定',info.tragedyShort&&i!==3&&members.length===4?blocked2(3):'');break;
+    case 'ジェネラル':A(first,'到達度要求EP +40%／討伐要求EP −10%');B(info.thresholdFactor>=1.5-1e-10,'補正前攻撃＞魔法の全員の攻撃・防御 +25%','最終到達度要求EP150%以上',raw.some(v=>v[0]>v[2])?'':'対象者なし');break;
     case 'ハイドラ':A(true,'他者通常消費 +100%／大成功率 +40pt');B(info.hydraTarget>=0,`${info.hydraTarget+1}番の個別EP +${info.hydraBonus}%`,'軽減後通常消費最大者40以上・80で上限');break;
     case 'イロディオン':A(true,`時間反転 ${Math.round(actual.iroBeforeDuration/72000)}% → ${Math.round(actual.duration/72000)}%${actual.iroShort?'／大成功率 +40pt':actual.iroLong?'／全員個別EP +20%':''}`,'部隊1回・他能力は反転前の条件');B(actual.iroFullLong||actual.iroFullShort,actual.iroFullLong?'討伐要求EP −10%／自身EP +30%':'基本勧誘 +30pt／追加勧誘 +15pt','反転後150%または50%以下');break;
     case 'アトラク=ナクア':A(first,'探索時間 −50%／大成功率 −20pt');B(info.duration===30*minute||info.duration===180*minute,info.duration===180*minute?`${info.atraTarget+1}番のEP +50%`:'到達度・討伐要求EP 各−10%','最終時間30分または180分');break;
@@ -632,7 +636,7 @@ const ABILITY_ENGINE=(()=>{
     case 'マッドゴーレム娘':A(first,'自身の防御 +10%','先頭配置');B(true,'物質族全員の攻撃 +5%');break;
     case 'サキュバット':A(!!(info.extraActive||info.silphyActive||info.richActive?.length||info.carmillaActive?.length),'基本勧誘率 +20ポイント','開始時の追加元気消費型能力が発動');B(tribeCount('アンデッド')>0,'基本勧誘率 +15ポイント','アンデッド族がいる');break;
     case 'ミミック娘':A(info.grade>=0&&!info.stoneOnly,'通常アイテム獲得率 +30ポイント','D以上・通常アイテム枠');B(true,'基本勧誘率 −50ポイント／基本資源 +30%');break;
-    case 'テーラーアラクネ':A(true,`先頭の${['攻撃力','防御力','魔法力'][raw[0].indexOf(Math.max(...raw[0]))]} +30%`,'補正前最大・同率は攻撃→防御→魔法');B(!first&&names[0]!=='テーラーアラクネ','先頭キャラ本人の固有②を追加適用','固有①・カスタムは対象外');break;
+    case 'テーラーアラクネ':A(true,`先頭の${['攻撃力','防御力','魔法力'][raw[0].indexOf(Math.max(...raw[0]))]} +30%`,'補正前最大・同率は攻撃→防御→魔法');B(!first,'先頭キャラ本人の固有②を追加適用','固有①・カスタムは対象外',!first?blocked2(0):'');break;
     case 'レイヴン':{const h=tribeCount('ハーピー');A(h>=2,`探索時間 −${h>=3?20:15}%`,`ハーピー族 ${h}人`);B(info.duration<=96*minute,'自身の攻撃・魔法 +10%','最終探索時間96分以下');break;}
     case 'オーパーツ':A(u.energy>=100,'自身の攻撃・防御 +6%',`開始前元気 ${u.energy} / 100以上`);B(true,'物質族全員の防御 +5%');break;
     case '中級妖狐':{const target=raw.findIndex(v=>v[2]===Math.max(...raw.map(x=>x[2])));A(true,`${target+1}番 ${names[target]} の魔法 +10%`,'補正前最大・同率は編成順');B(species>=4||foxOnly(members),'到達度要求EP −5%','4種族以上または獣族（妖狐）4体（ボス条件は軽減しない）');break;}
@@ -645,7 +649,7 @@ const ABILITY_ENGINE=(()=>{
     case '熱砂の触手':{const target=members.find(x=>x.uid===info.sandTargets?.[u.uid]);A(!!target,'対象の元気 −20（軽減可）／攻撃・魔法 +15%',target?`対象：${members.indexOf(target)+1}番 ${name(target)}`:'開始前元気実数最大、同率は編成順。追加消費不足時は不発');B((info.extraCount||0)>0,`大成功率 +${10*(info.extraCount||0)}ポイント`,`実際の開始時追加消費 ${info.extraCount||0}回`);break;}
     case 'マグマスラッグ':{const targets=info.magmaTargets?.[u.uid]||[];A(targets.length>0,'対象の元気 −10（軽減可）／攻撃 +8%',`開始前元気60以上・支払可能な対象：${targets.map(id=>members.findIndex(x=>x.uid===id)+1+'番').join('、')||'なし'}`);B(u.energy/maxEnergy(u)<=.4,'自身の攻撃・防御 +8%','開始前元気40%以下');break;}
     case 'スコーピオン':A(info.grade>=0&&!info.stoneOnly,'通常アイテム獲得率 +10ポイント');B(!!info.scorpionActive,'探索時間 −15%','全スコーピオン②・ヘルハウンド②を除いた仮計算で通常アイテム獲得率70%以上');break;
-    case 'ドラゴン娘':A(true,`自身の実効EP +${Math.round(500*u.energy/maxEnergy(u))/100}%`,'開始前元気割合×5%');B(!!stage.boss&&u.energy===maxEnergy(u),'ボス討伐要求EP −5%','開始前元気満タン、通常S基準は軽減しない');break;
+    case 'ドラゴン娘':A(true,`自身の実効EP +${Math.round(500*u.energy/maxEnergy(u))/100}%`,'開始前元気割合×5%');B(u.energy===maxEnergy(u),'ボス討伐要求EP −5%','開始前元気満タン、通常S基準は軽減しない',stage.boss?'':'ボスなし');break;
     case 'フェンリル':A(true,'獣族全員の基本消費元気 −2');B(first&&tribeCount('獣')>=3,'大成功率 +40ポイント','先頭・獣族3人以上（自身含む）');break;
     case 'カーバンクル娘':A(first,'通常到達度要求EP +5%／ボス討伐要求EP −5%','先頭配置');B(total[2]*5>=total.reduce((a,b)=>a+b,0)*2,'全員の防御力 +8%','補正前魔法力割合40%以上');break;
     case 'ヴィーラ':A(isTop(total,0),'通常到達度要求EP −5%','補正前の攻撃力合計が最大（同率可）');B(isTop(total,2),'ボス討伐要求EP −5%／ボス勧誘率 +2ポイント','補正前の魔法力合計が最大（同率可）');break;
@@ -710,7 +714,7 @@ const ABILITY_ENGINE=(()=>{
     case 'メイドドラゴン': A(!first,'自身のEP −15%／全員の通常消費元気 −4','先頭以外');B(info.eternityHigh,'基本資源 +30%','開始前元気合計が最大合計の80%以上');break;
     case 'ドミネーター': {const target=members.find(x=>x.uid===info.dominatorTargets?.[u.uid]);A(!!target,'対象の元気 −20（軽減可）／EP +15%',target?`対象：${members.indexOf(target)+1}番 ${name(target)}`:'補正前の基本EP最大の他者が追加消費可能');B(true,'到達度要求EP +10%／ボス討伐要求EP +10%／ボス勧誘率 +4ポイント');break;}
     case 'ゴールドスライム': A(true,'通常アイテム獲得率 +20ポイント');B(true,'基本資源 +30%／大成功時報酬倍率 +25ポイント');break;
-    case 'クィーンスライム': A(first&&members.some(x=>x!==u&&has(x,'スライム')),'他の全スライム族の通常消費元気 +50%／固有②を追加適用','先頭配置かつ他にスライム族');B(members.some(x=>x!==u&&has(x,'スライム')),'自身の通常消費元気 +50%／EP +30%','他にスライム族');break;
+    case 'クィーンスライム': A(first,'他の全スライム族の通常消費元気 +50%／固有②を追加適用','先頭配置',first&&!members.some(x=>x!==u&&has(x,'スライム'))?'対象者なし':'');B(members.some(x=>x!==u&&has(x,'スライム')),'自身の通常消費元気 +50%／EP +30%','他にスライム族');break;
     case 'パンドラ': A(info.luck<=40,`基本資源 +30%${info.luck<=20?'／通常アイテム獲得率 +40ポイント':''}`,'探索中合計幸運40以下・20以下');B(info.rate<=.5+1e-10,`パンドラ以外の全員のEP +${info.rate<=.2+1e-10?20:8}%`,'最終大成功率50%以下・20%以下');break;
     case 'ミストドラゴン': A(members.some(x=>mistOuter(members,x)),'先頭・4番目（自身除く）のEP −50%／固有②追加1回');B(members.some(x=>mistDisabled(members,x)),'2・3番目（自身除く）のEP +50%／固有②無効');break;
     case 'アーティファクト':A(true,'物質族全員のEP +元気割合×8%');B(info.artifactFired?.includes(u.uid)?true:'end','固有回復を受けた時、全員の元気 +5（探索中1回）');break;
