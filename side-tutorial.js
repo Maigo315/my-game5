@@ -1,5 +1,10 @@
 /* v0.11.0-alpha.6: independent, resumable optional guides. */
 const SIDE_GUIDES={
+ missionComplete:{screen:'missions',steps:[
+  {text:'司令官さん！|全てのミッションを|達成しましたね！'},
+  {text:'最初はたった3人だった|探索隊が、|ここまで立派になるなんて……'},
+  {text:'本当にお疲れ様でした！'},
+  {text:'あなたは最高の司令官です！|今後ともよろしくお願いします！'}]},
  homeEdit:{screen:'home',modal:'homePicker',steps:[
   {text:'ここでは、|ホーム画面を|カスタマイズできます！'},
   {text:()=>homeAreas().length===1?'今は「草原」しか|ありませんが、|探索先が増えると|背景も変更できるように|なります！':'探索先が増えると、|選べる背景も|増えていきますよ！',focus:'.home-bg-options'},
@@ -80,7 +85,7 @@ const SIDE_GUIDES={
 };
 const SIDE_IDS=Object.keys(SIDE_GUIDES);
 const WELCOME_ITEMS=[['ticket',20],['support',10],['rest',10],['clock',10]];
-const EXTRA_GUIDES=['trade','resonance','team2'];
+const EXTRA_GUIDES=['trade','resonance','team2','missionComplete'];
 function grantWelcomeTo(s){const g=s.sideGuide;if(g.welcomeGift)return false;g.welcomeGift=true;g.welcomeClockBonus=true;s.resources[0]+=200;s.tickets=(s.tickets||0)+20;for(const [id,n] of WELCOME_ITEMS.slice(1))s.items[id]=(s.items[id]||0)+n;return true;}
 function initSide(s,fresh=false,legacy=false){
  const old=s.sideGuide, hadGuide=old&&old.version===1, updated=hadGuide&&old.guideRevision===2;
@@ -112,7 +117,7 @@ function sideWelcome(){if(grantWelcomeTo(state))log('シャノンから着任祝
 function sideRestore(){if(!sideActive())return;const g=state.sideGuide,d=SIDE_GUIDES[g.id],step=sideCurrent();tab=d.screen;const kind=step.modal||d.modal;modal=kind?{kind}:null;if(kind==='levelRewardResult')modal.rows=[[3,'material',50]];if(tab==='explore'){const i=state.teams.findIndex(t=>t.id===g.teamId);if(i>=0)activeTeam=i;if(g.id==='forest'){selected='forest';team().selected='forest';}else selected=team().selected||'grass';}}
 function sideMaybeStart(){if(introActive()||state.tutorial||state.pendingRoll||sideActive()||unlockNoticeReady())return;const g=state.sideGuide;if(!g)return;const candidates=[];
  if(tab==='home'&&modal?.kind==='homePicker')candidates.push('homeEdit');
- if(!modal){if(tab==='home'&&playerLv()[0]>=3)candidates.push('level3');if(tab==='base')candidates.push('base');if(tab==='units'&&!bookRosterId)candidates.push('units');if(tab==='explore'){if(!team().explore)candidates.push('explore');if(selected==='forest'&&state.stageUnlocked.includes('forest'))candidates.push('forest');}if(tab==='items'&&g.welcomeGift)candidates.push('items');if(tab==='trade'&&state.trade.stock)candidates.push('trade');if(tab==='resonance'&&resonanceUnlocked())candidates.push('resonance');if(tab==='party'&&state.teams.some(t=>t.id===2))candidates.push('team2');}
+ if(!modal){if(tab==='missions'&&state.missions?.cleared?.challenge2)candidates.push('missionComplete');if(tab==='home'&&playerLv()[0]>=3)candidates.push('level3');if(tab==='base')candidates.push('base');if(tab==='units'&&!bookRosterId)candidates.push('units');if(tab==='explore'){if(!team().explore)candidates.push('explore');if(selected==='forest'&&state.stageUnlocked.includes('forest'))candidates.push('forest');}if(tab==='items'&&g.welcomeGift)candidates.push('items');if(tab==='trade'&&state.trade.stock)candidates.push('trade');if(tab==='resonance'&&resonanceUnlocked())candidates.push('resonance');if(tab==='party'&&state.teams.some(t=>t.id===2))candidates.push('team2');}
  const id=candidates.find(id=>!g.done[id]);if(!id)return;g.id=id;g.step=0;g.upgraded=false;g.levelClaimedHere=false;g.teamId=tab==='explore'?team().id:null;save();}
 function sideNormalize(){if(!sideActive())return;const g=state.sideGuide;if(g.id==='base'&&g.step===3){const u=facilityUpgrade('command');if(state.base.command>=2||!u||u.reason||state.resources[1]<u.cost){g.step=4;save();}}
  if(g.id==='level3'&&sideCurrent()?.tag==='claimLevel'&&state.levelRewardsClaimed.includes(3)){g.step+=2;save();}
