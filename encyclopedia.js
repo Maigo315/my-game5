@@ -15,7 +15,11 @@ function normalizeBookPrefs(raw){const p=raw&&typeof raw==='object'?raw:{},filte
 function bookPrefs(){return state.bookPrefs||=(normalizeBookPrefs());}
 function initBook(s){s.discovered=[...new Set([...(Array.isArray(s.discovered)?s.discovered:[]),...s.units.map(u=>ch(u.cid)?.name).filter(Boolean)])];s.bookPrefs=normalizeBookPrefs(s.bookPrefs);return s;}
 function bookRegistered(c){return !!c&&state.discovered.includes(c.name);}
-function bookNumber(c){return CHARACTERS.indexOf(c)+1;}
+// 図鑑表示専用の順序。キャラクター配列、ID、保存データは変更しない。
+const BOOK_MOVED_IDS=['c152','c153','c154','c160'];
+const BOOK_ORDER=CHARACTERS.flatMap(c=>BOOK_MOVED_IDS.includes(c.id)?[]:c.id==='c165'?[c.id,...BOOK_MOVED_IDS]:[c.id]);
+const BOOK_NUMBERS=new Map(BOOK_ORDER.map((id,i)=>[id,i+1]));
+function bookNumber(c){return BOOK_NUMBERS.get(c.id)||0;}
 function bookCount(c){return state.units.filter(u=>u.cid===c.id).length;}
 function bookTotal(){return CHARACTERS.filter(bookRegistered).length;}
 function bookKind(c){return c.id==='c174'?'special':c.id==='c173'?'normal':c.wing?'special':c.boss?'boss':c.ultraRare?'ultra':STAGES.some(s=>stageSpecials(s).some(x=>x.name===c.name))?'special':c.recruitWeight&&c.recruitWeight<1?'rare':'normal';}
