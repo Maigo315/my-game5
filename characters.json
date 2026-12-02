@@ -4589,5 +4589,31 @@
     "noResonance": true,
     "noCandy": true,
     "freeResearchSlot": true
+  },
+  {
+    "name": "ルミア",
+    "tribe": "有鱗",
+    "growth": "普通",
+    "lv1": [
+      12,
+      12,
+      12,
+      20,
+      100
+    ],
+    "lv100": [
+      270,
+      270,
+      270,
+      20,
+      100
+    ],
+    "abilities": [
+      "大成功率+15%。",
+      "大成功時、全員の元気を5回復。"
+    ],
+    "id": "c173",
+    "image": "assets/c173.webp",
+    "researchValue": 2
   }
 ]

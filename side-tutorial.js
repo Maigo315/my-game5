@@ -30,6 +30,9 @@ const SIDE_GUIDES={
   {text:'このボタンからは、|「編成」画面に行けます。|これは前にも使いましたね！',focus:'.scene-party'},
   {text:'このボタンからは、|「ホーム画面編集」画面に|行けます。|この画面を|カスタマイズできますよ！',focus:'.home-scene-name button'},
   {text:'こちらにも色々ありますが、|詳しくは触ってみれば|わかると思います！',focus:'.home-scene-links button[onclick="go(\'book\')"],.home-scene-links button[onclick="go(\'help\')"],.home-scene-links button[onclick="go(\'settings\')"]'},
+  {text:'このボタンからは、|「ミッション」画面に|行けます',focus:'.scene-mission'},
+  {text:'どのような方針で進めるかは|全て司令官さんに|お任せしますが……',focus:'.scene-mission'},
+  {text:'ミッションを攻略すると|報酬を貰えますので、|積極的にチェックすると|いいと思います！',focus:'.scene-mission'},
   {text:'ここを|タップしてみてください！',focus:'.resource-player',action:true,tag:'openLevel'},
   {text:'この画面では、|司令官さん自身のレベルを|確認できるほか、|報酬を獲得できます！',modal:'playerInfo'},
   {text:'レベル3になった報酬を|受け取ってみましょう！',focus:'button[onclick="claimLevelReward(3)"]',action:true,modal:'playerInfo',tag:'claimLevel'},
@@ -82,6 +85,7 @@ function grantWelcomeTo(s){const g=s.sideGuide;if(g.welcomeGift)return false;g.w
 function initSide(s,fresh=false,legacy=false){
  const old=s.sideGuide, hadGuide=old&&old.version===1, updated=hadGuide&&old.guideRevision===2;
  const g=s.sideGuide=hadGuide?old:{version:1,done:{},gift:false,id:null,step:0,upgraded:false};
+ if(g.missionGuideRevision!==1&&g.id==='level3'&&Number.isInteger(g.step)&&g.step>=6)g.step+=3;g.missionGuideRevision=1;
  g.done=Object.fromEntries(SIDE_IDS.map(id=>[id,!!g.done?.[id]]));g.gift=!!g.gift;g.upgraded=!!g.upgraded;g.welcomeGift=!!g.welcomeGift;g.levelClaimedHere=!!g.levelClaimedHere;
  g.unlockNotices=Array.isArray(g.unlockNotices)?[...new Set(g.unlockNotices.filter(id=>s.stageUnlocked.includes(id)&&stg(id)))]:[];
  if(!SIDE_IDS.includes(g.id)||g.done[g.id]||!Number.isInteger(g.step)||g.step<0||g.step>=SIDE_GUIDES[g.id].steps.length){g.id=null;g.step=0;}
