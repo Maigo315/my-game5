@@ -30,7 +30,19 @@ const MISSION_SHEETS=[{id:'beginner1',title:'🔰 初心者ミッション①',r
  ['team3','第3部隊で探索を開始する',1,'stone',10000,'🧭'],
  ['maxLevel','魔物娘1人のレベルを50にする',50,'ticket',25,'🌱'],
  ['book','図鑑に魔物娘を40種類登録する',40,'pt',10000,'📖']
+]},{id:'support2',title:'📣 司令官応援ミッション②',reward:'ボス勧誘券（Normal）',clear:{id:'recruitBossNormal',n:1},panels:[
+ ['normal4S','Normal4地域で到達度Sを達成',4,'pt',20000,'🗺️'],
+ ['hard4S','Hard4地域で到達度Sを達成',4,'stone',50000,'🗺️'],
+ ['hard2S','Hard2地域で到達度Sを達成',2,'stone',50000,'⚔️'],
+ ['wastelandBoss','荒野Hardのボスを1回討伐する',1,'recruitNormal',1,'⚔️'],
+ ['templeVisit','神殿Hardを1回探索する',1,'lumiaDress',1,'🏛️'],
+ ['player','プレイヤーレベルを45にする',45,'clock',15,'⭐'],
+ ['normalBossBook','Normalのボスを1人仲間にする',1,'medal',20,'🤝'],
+ ['maxLevel','魔物娘1人のレベルを70にする',70,'ticket',30,'🌱'],
+ ['book','図鑑に魔物娘を80種類登録する',80,'pt',20000,'📖']
 ]}];
+const MISSION_GROUPS={normal4S:['wastelandNormal','snowfieldNormal','seaNormal','arenaNormal'],hard4S:['grassHard','forestHard','caveHard','ruinsHard'],hard2S:['wastelandHard','arenaHard']};
+function missionGroupDetail(id){const ids=MISSION_GROUPS[id];return ids?'<div class="reward-lines">'+ids.map(k=>`<div>${esc(stg(k).name)} <b>${(state.best[k]??-1)>=4?'✓ S達成':'未達成'}</b></div>`).join('')+'</div>':'';}
 function missionInt(v){return Number.isSafeInteger(v)&&v>=0?v:0;}
 function initMissions(s,fresh=false){
  const old=s.missions, a=old?.version===1?old:null;
@@ -41,7 +53,7 @@ function initMissions(s,fresh=false){
  const records=a?.records||{};
  const m=s.missions={version:1,records:{},achieved:{},claimed:{},cleared:{},view:0};
  for(const k of ['claims','recruits','ticket','exploreItem','medal','tradeSpend','home','level4','maxLevel','team2','team3','templeNoItemS'])m.records[k]=missionInt(records[k]);
- if(a){for(const sheet of MISSION_SHEETS){m.achieved[sheet.id]=sheet.panels.filter(p=>a.achieved?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.claimed[sheet.id]=sheet.panels.filter(p=>a.claimed?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.cleared[sheet.id]=a.cleared?.[sheet.id]===true;}m.view=missionInt(a.view);if(!a.sheetCount&&m.cleared.beginner1)m.view=1;}
+ if(a){for(const sheet of MISSION_SHEETS){m.achieved[sheet.id]=sheet.panels.filter(p=>a.achieved?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.claimed[sheet.id]=sheet.panels.filter(p=>a.claimed?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.cleared[sheet.id]=a.cleared?.[sheet.id]===true;}m.view=missionInt(a.view);if(!a.sheetCount&&m.cleared.beginner1)m.view=1;if((a.sheetCount||0)<MISSION_SHEETS.length&&m.cleared.support1)m.view=missionLastIndex(m);}
  else if(!fresh){
   // Old rounds exclude the scripted first expedition. Pending normal results have not been claimed.
   m.records.claims=Math.max(0,missionInt(s.rounds)-pending.filter(e=>e.stage!=='チュートリアル').length)+(dog||doneIntro?1:0);
@@ -65,6 +77,10 @@ function missionCapture(s=state){const m=s?.missions;if(!m)return;const r=m.reco
 }
 function missionPlayerLevel(s){let xp=s.exp,l=1;while(l<200){const need=Math.floor(100+12*l+.8*l*l);if(xp<need)break;xp-=need;l++;}return l;}
 function missionValues(s){const v={...s.missions.records,player:missionPlayerLevel(s),supply:s.base.supply||0,tavern:s.base.tavern||0,book:CHARACTERS.filter(c=>s.discovered.includes(c.name)).length,grassBoss:Math.min(1,s.bosses?.['メイドミノタウロス']?.claimedKills||0)};
+ for(const [id,ids] of Object.entries(MISSION_GROUPS))v[id]=ids.filter(k=>(s.best?.[k]??-1)>=4).length;
+ v.wastelandBoss=Number((s.bosses?.[stg('wastelandHard').boss.name]?.claimedKills||0)>0);
+ v.templeVisit=Number(Object.hasOwn(s.best||{},'templeHard'));
+ v.normalBossBook=Number(STAGES.some(t=>t.name.endsWith(' Normal')&&t.boss&&s.discovered.includes(t.boss.name)));
  for(const id of ['grass','forest','cave','ruins'])v[id+'B']=(s.best?.[id]??-1)>=2?1:0;
  for(const id of ['grass','normal','forestNormal','caveNormal','ruinsNormal'])v[id+'S']=(s.best?.[id]??-1)>=4?1:0;
  for(const id of [2,3]){const t=s.teams.find(t=>t.id===id);if(t&&(t.explore||t.rounds||t.pending?.length))v['team'+id]=1;}
@@ -89,4 +105,4 @@ function missionOpen(i){if(tab!=='missions'||modal||!missionAvailable()||!missio
 function missionClaim(i){if(tab!=='missions'||modal||state.pendingRoll||!missionAvailable()||sideActive())return false;sync();const s=missionSheet(),rows=missionReady().filter(p=>i===-1||p===s.panels[i]);if(!rows.length)return false;const totals={};for(const p of rows)totals[p[3]]=(totals[p[3]]||0)+p[4];for(const [id,n] of Object.entries(totals)){const current=id==='lumiaResearch'?researchPoints('c173'):id==='stone'?state.resources[0]:id==='material'?state.resources[1]:id==='pt'?state.trade.pt:itemCount(id);if(!Number.isSafeInteger(current+n))return false;}
  const claimed=state.missions.claimed[s.id]||=[];let research=null;for(const p of rows)claimed.push(p[0]);for(const [id,n] of Object.entries(totals)){if(id==='lumiaResearch')research=addResearch('c173',n);else if(id==='stone')state.resources[0]+=n;else if(id==='material')state.resources[1]+=n;else if(id==='pt')state.trade.pt+=n;else itemAdd(id,n);}log(`${s.title}：${rows.length}件の報酬受取`);modal={kind:'missionRewards',totals,research};save();render();return true;}
 function missionClear(){if(tab!=='missions'||modal||state.pendingRoll||sideActive()||!missionClearReady())return false;const s=missionSheet(),m=state.missions;if(s.clear.id==='lumia'){let u=state.units.find(u=>u.cid==='c173');if(!u){u=createUnit('ルミア',now(),true);state.units.push(u);missionEvent('recruits');}if(!state.discovered.includes('ルミア'))state.discovered.push('ルミア');syncBloomAchievements(state);modal={kind:'missionLumia',uid:u.uid};}else{if(!Number.isSafeInteger(itemCount(s.clear.id)+s.clear.n))return false;itemAdd(s.clear.id,s.clear.n);modal={kind:'missionSheetClear',sheet:s.id};}m.cleared[s.id]=true;log(`${s.title}全クリア：${s.reward}`);m.view=missionLastIndex();save();render();return true;}
-function missionModal(m){let html='';if(m.kind==='missionDetail'){const s=missionSheet(),p=s.panels[m.i];if(!p)return '';html=`<h2>ミッション詳細</h2><p>${esc(p[1])}</p><p>進捗：${num(missionProgress(p))} / ${num(p[2])}</p><p>報酬：${missionRewardLabel(p[3])} ${p[3]==='lumiaResearch'?'+':'×'}${num(p[4])}</p>${state.missions.claimed[s.id]?.includes(p[0])?'<p>✓ 受取済み</p>':''}`;}else if(m.kind==='missionRewards'){html=`<h2>ミッション報酬獲得！</h2><div class="reward-lines">${Object.entries(m.totals).map(([id,n])=>`<div>${missionRewardLabel(id)} <b>＋${num(n)}</b></div>`).join('')}</div>${m.research?`<h3>ルミアの研究が進みました！</h3>${reportChange('c173',m.research.before,m.research.after)}`:''}`;}else if(m.kind==='missionLumia'){const c=ch('c173');html=`<h2>全クリア！</h2><div class="mission-lumia">${img(c)}<h3>ルミアが仲間になりました！</h3><p>Lv.1 · ${tribeLabel(c)}</p><p>${c.abilities.map(esc).join('<br>')}</p></div>`;}else if(m.kind==='missionSheetClear'){const s=MISSION_SHEETS.find(s=>s.id===m.sheet);html=`<h2>全クリア！</h2><p>${esc(s.title)}クリア！</p><div class="reward-lines"><div>${itemLabel(s.clear.id)} <b>×${num(s.clear.n)}</b></div></div>`;}else return '';const next=['missionLumia','missionSheetClear'].includes(m.kind)&&!state.missions.cleared[missionSheet().id];return `<div class="modal"><div class="dialog">${html}${next?`<p class="notice">${esc(missionSheet().title)}が解放されました！</p>`:''}<button onclick="closeModal()">${next?'次のシートへ':'閉じる'}</button></div></div>`;}
+function missionModal(m){let html='';if(m.kind==='missionDetail'){const s=missionSheet(),p=s.panels[m.i];if(!p)return '';html=`<h2>ミッション詳細</h2><p>${esc(p[1])}</p><p>進捗：${num(missionProgress(p))} / ${num(p[2])}</p>${missionGroupDetail(p[0])}<p>報酬：${missionRewardLabel(p[3])} ${p[3]==='lumiaResearch'?'+':'×'}${num(p[4])}</p>${state.missions.claimed[s.id]?.includes(p[0])?'<p>✓ 受取済み</p>':''}`;}else if(m.kind==='missionRewards'){html=`<h2>ミッション報酬獲得！</h2><div class="reward-lines">${Object.entries(m.totals).map(([id,n])=>`<div>${missionRewardLabel(id)} <b>＋${num(n)}</b></div>`).join('')}</div>${m.research?`<h3>ルミアの研究が進みました！</h3>${reportChange('c173',m.research.before,m.research.after)}`:''}`;}else if(m.kind==='missionLumia'){const c=ch('c173');html=`<h2>全クリア！</h2><div class="mission-lumia">${img(c)}<h3>ルミアが仲間になりました！</h3><p>Lv.1 · ${tribeLabel(c)}</p><p>${c.abilities.map(esc).join('<br>')}</p></div>`;}else if(m.kind==='missionSheetClear'){const s=MISSION_SHEETS.find(s=>s.id===m.sheet);html=`<h2>全クリア！</h2><p>${esc(s.title)}クリア！</p><div class="reward-lines"><div>${itemLabel(s.clear.id)} <b>×${num(s.clear.n)}</b></div></div>`;}else return '';const next=['missionLumia','missionSheetClear'].includes(m.kind)&&!state.missions.cleared[missionSheet().id];return `<div class="modal"><div class="dialog">${html}${next?`<p class="notice">${esc(missionSheet().title)}が解放されました！</p>`:''}<button onclick="closeModal()">${next?'次のシートへ':'閉じる'}</button></div></div>`;}

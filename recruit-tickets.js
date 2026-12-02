@@ -1,8 +1,11 @@
 'use strict';
 // Ticket definitions contain eligibility, not a duplicate roster. Additional tickets can use the same flow.
-const RECRUIT_TICKETS={recruitEasy:{difficulty:'Easy',kind:'normal'}};
+const RECRUIT_TICKETS={recruitEasy:{difficulty:'Easy',kind:'normal'},recruitNormal:{difficulty:'Normal',kind:'normal'},recruitBossNormal:{difficulty:'Normal',kind:'boss'}};
 ITEMS.recruitEasy={name:'魔物娘勧誘券（Easy）',desc:'Easyの通常勧誘対象から1種を選択。加入済みなら新規個体の加入または研究値＋100を選べます。',noSell:true};
 ITEM_ICONS.recruitEasy='📜';
+ITEMS.recruitNormal={name:'魔物娘勧誘券（Normal）',desc:'Normalの通常勧誘対象から1種を選択。加入済みなら新規個体の加入または研究値＋100を選べます。',noSell:true};
+ITEMS.recruitBossNormal={name:'ボス勧誘券（Normal）',desc:'Normalのボスから1種を選択。所持済みなら研究値＋100。',noSell:true};
+ITEM_ICONS.recruitNormal='📜';ITEM_ICONS.recruitBossNormal='📜';
 function recruitTicketTargets(id){const d=RECRUIT_TICKETS[id];if(!d)return [];const names=new Set(STAGES.filter(s=>s.name.endsWith(' '+d.difficulty)).flatMap(s=>d.kind==='boss'?[s.boss?.name]:s.pool.flat()));return CHARACTERS.filter(c=>names.has(c.name)&&!['c173','c174','c175'].includes(c.id)&&!isAngelResearch(c.id)&&(d.kind==='boss'?!!c.boss:!c.boss));}
 function recruitTicketEligible(id,cid){return recruitTicketTargets(id).some(c=>c.id===cid);}
 function recruitTicketGuard(id){return tab==='items'&&!state.pendingRoll&&!introActive()&&!sideActive()&&!!RECRUIT_TICKETS[id]&&itemCount(id)>0;}
