@@ -10,6 +10,26 @@ const MISSION_SHEETS=[{id:'beginner1',title:'🔰 初心者ミッション①',r
  ['player','プレイヤーレベルを5にする',5,'stone',300,'⭐'],
  ['supply','支給ボックスのレベルを3にする',3,'sureFriend',2,'📦'],
  ['home','ホーム画面の看板娘を設定する',1,'pt',500,'🏠']
+],clear:{id:'lumia',n:1}},{id:'beginner2',title:'🔰 初心者ミッション②',reward:'魔物娘勧誘券（Easy）',clear:{id:'recruitEasy',n:1},panels:[
+ ['team2','第2部隊で探索を開始する',1,'stone',1000,'🧭'],
+ ['forestB','森林Easyで到達度Bを達成',1,'lumiaResearch',20,'🌳'],
+ ['caveB','洞窟Easyで到達度Bを達成',1,'lumiaResearch',20,'⛰️'],
+ ['ruinsB','廃墟Easyで到達度Bを達成',1,'lumiaResearch',20,'🏚️'],
+ ['grassS','草原Easyで到達度Sを達成',1,'lumiaResearch',40,'🌾'],
+ ['tradeSpend','交易所で3,000pt分購入する',3000,'material',300,'⚖️'],
+ ['medal','アドバンスメダルを1個使用する',1,'clock',10,'🏅'],
+ ['tavern','酒場のレベルを2にする',2,'ticket',20,'🍺'],
+ ['book','図鑑に魔物娘を15種類登録する',15,'pt',1000,'📖']
+]},{id:'support1',title:'📣 司令官応援ミッション①',reward:'アドバンスメダル ×30',clear:{id:'medal',n:30},panels:[
+ ['normalS','草原Normalで到達度Sを達成',1,'lumiaResearch',20,'🌾'],
+ ['forestNormalS','森林Normalで到達度Sを達成',1,'lumiaResearch',20,'🌳'],
+ ['caveNormalS','洞窟Normalで到達度Sを達成',1,'lumiaResearch',20,'⛰️'],
+ ['ruinsNormalS','廃墟Normalで到達度Sを達成',1,'lumiaResearch',20,'🏚️'],
+ ['grassBoss','草原Normalのボスを1回討伐する',1,'lumiaResearch',40,'⚔️'],
+ ['player','プレイヤーレベルを30にする',30,'clock',10,'⭐'],
+ ['team3','第3部隊で探索を開始する',1,'stone',10000,'🧭'],
+ ['maxLevel','魔物娘1人のレベルを50にする',50,'ticket',25,'🌱'],
+ ['book','図鑑に魔物娘を40種類登録する',40,'pt',10000,'📖']
 ]}];
 function missionInt(v){return Number.isSafeInteger(v)&&v>=0?v:0;}
 function initMissions(s,fresh=false){
@@ -21,7 +41,7 @@ function initMissions(s,fresh=false){
  const records=a?.records||{};
  const m=s.missions={version:1,records:{},achieved:{},claimed:{},cleared:{},view:0};
  for(const k of ['claims','recruits','ticket','exploreItem','medal','tradeSpend','home','level4','maxLevel','team2','team3','templeNoItemS'])m.records[k]=missionInt(records[k]);
- if(a){for(const sheet of MISSION_SHEETS){m.achieved[sheet.id]=sheet.panels.filter(p=>a.achieved?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.claimed[sheet.id]=sheet.panels.filter(p=>a.claimed?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.cleared[sheet.id]=a.cleared?.[sheet.id]===true;}m.view=missionInt(a.view);}
+ if(a){for(const sheet of MISSION_SHEETS){m.achieved[sheet.id]=sheet.panels.filter(p=>a.achieved?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.claimed[sheet.id]=sheet.panels.filter(p=>a.claimed?.[sheet.id]?.includes(p[0])).map(p=>p[0]);m.cleared[sheet.id]=a.cleared?.[sheet.id]===true;}m.view=missionInt(a.view);if(!a.sheetCount&&m.cleared.beginner1)m.view=1;}
  else if(!fresh){
   // Old rounds exclude the scripted first expedition. Pending normal results have not been claimed.
   m.records.claims=Math.max(0,missionInt(s.rounds)-pending.filter(e=>e.stage!=='チュートリアル').length)+(dog||doneIntro?1:0);
@@ -35,29 +55,38 @@ function initMissions(s,fresh=false){
   for(const id of [2,3]){const t=s.teams.find(t=>t.id===id);m.records['team'+id]=t&&(t.explore||t.rounds||t.pending?.length)?1:0;}
   m.records.templeNoItemS=pending.some(e=>e.stage==='神殿 Extreme+'&&e.grade==='S'&&e.itemUsed==='')?1:0;
  }
- missionCapture(s);return s;
+ m.sheetCount=MISSION_SHEETS.length;m.view=Math.min(m.view,missionLastIndex(m));missionCapture(s);return s;
 }
 function missionEvent(k,n=1){const r=state?.missions?.records;if(r&&Number.isSafeInteger(n)&&n>0)r[k]=Math.min(Number.MAX_SAFE_INTEGER,missionInt(r[k])+n);}
 function missionCapture(s=state){const m=s?.missions;if(!m)return;const r=m.records;
  r.level4=Math.max(r.level4,s.units.filter(u=>u.level>=10).length);r.maxLevel=s.units.reduce((max,u)=>Math.max(max,u.level||0),r.maxLevel);
- const values={...r,grassB:(s.best?.grass??-1)>=2?1:0,player:missionPlayerLevel(s),supply:s.base.supply||0};
+ const values=missionValues(s);
  for(const sheet of MISSION_SHEETS){const done=m.achieved[sheet.id]||=[];for(const [id,,target] of sheet.panels)if((values[id]||0)>=target&&!done.includes(id))done.push(id);}
 }
 function missionPlayerLevel(s){let xp=s.exp,l=1;while(l<200){const need=Math.floor(100+12*l+.8*l*l);if(xp<need)break;xp-=need;l++;}return l;}
-function missionProgress(p){const [id,,target]=p,m=state.missions;if(m.achieved.beginner1?.includes(id))return target;const r=m.records;return Math.min(target,id==='grassB'?((state.best.grass??-1)>=2?1:0):id==='player'?playerLv()[0]:id==='supply'?state.base.supply:r[id]||0);}
+function missionValues(s){const v={...s.missions.records,player:missionPlayerLevel(s),supply:s.base.supply||0,tavern:s.base.tavern||0,book:CHARACTERS.filter(c=>s.discovered.includes(c.name)).length,grassBoss:Math.min(1,s.bosses?.['メイドミノタウロス']?.claimedKills||0)};
+ for(const id of ['grass','forest','cave','ruins'])v[id+'B']=(s.best?.[id]??-1)>=2?1:0;
+ for(const id of ['grass','normal','forestNormal','caveNormal','ruinsNormal'])v[id+'S']=(s.best?.[id]??-1)>=4?1:0;
+ for(const id of [2,3]){const t=s.teams.find(t=>t.id===id);if(t&&(t.explore||t.rounds||t.pending?.length))v['team'+id]=1;}
+ return v;
+}
+function missionLastIndex(m=state.missions){let i=0;while(i<MISSION_SHEETS.length-1&&m.cleared[MISSION_SHEETS[i].id])i++;return i;}
+function missionProgress(p,s=missionSheet()){const [id,,target]=p,m=state.missions;if(m.achieved[s.id]?.includes(id))return target;return Math.min(target,missionValues(state)[id]||0);}
 function missionAvailable(){return !state.tutorial&&!introActive()&&!!state.missions;}
-function missionSheet(){return MISSION_SHEETS[0];}
-function missionReady(){if(!missionAvailable())return [];const s=missionSheet(),m=state.missions;return s.panels.filter(p=>m.achieved[s.id]?.includes(p[0])&&!m.claimed[s.id]?.includes(p[0]));}
-function missionAllClaimed(){const s=missionSheet();return s.panels.every(p=>state.missions.claimed[s.id]?.includes(p[0]));}
-function missionClearReady(){return missionAvailable()&&missionAllClaimed()&&!state.missions.cleared[missionSheet().id];}
-function missionButtonHTML(){if(!missionAvailable())return '';const n=missionReady().length+Number(missionClearReady());return `<div class="mission-home"><button class="scene-mission" onclick="go('missions')" aria-label="ミッション${n?`（${n}件受取可能）`: ""}"><b>🔰 ミッション</b>${n?`<span class="mission-count" aria-hidden="true">${n}</span>`:''}</button></div>`;}
-function missionRewardLabel(id){return id==='stone'?'💎 強化の石':id==='material'?'🪵 拠点資材':id==='pt'?'⚖️ 交易ポイント':itemLabel(id);}
+function missionSheet(){return MISSION_SHEETS[Math.min(missionInt(state.missions.view),missionLastIndex())];}
+function missionReady(s=missionSheet()){if(!missionAvailable()||MISSION_SHEETS.indexOf(s)>missionLastIndex())return [];const m=state.missions;return s.panels.filter(p=>m.achieved[s.id]?.includes(p[0])&&!m.claimed[s.id]?.includes(p[0]));}
+function missionAllClaimed(s=missionSheet()){return s.panels.every(p=>state.missions.claimed[s.id]?.includes(p[0]));}
+function missionClearReady(s=missionSheet()){return missionAvailable()&&MISSION_SHEETS.indexOf(s)<=missionLastIndex()&&missionAllClaimed(s)&&!state.missions.cleared[s.id];}
+function missionMove(d){if(tab!=='missions'||modal||sideActive()||![-1,1].includes(d))return;state.missions.view=Math.max(0,Math.min(missionLastIndex(),state.missions.view+d));save();render();}
+function missionEnter(){if(!missionAvailable())return;state.missions.view=missionLastIndex();go('missions');}
+function missionButtonHTML(){if(!missionAvailable())return '';const current=MISSION_SHEETS[missionLastIndex()],n=missionReady(current).length+Number(missionClearReady(current));return `<div class="mission-home"><button class="scene-mission" onclick="missionEnter()" aria-label="ミッション${n?`（${n}件受取可能）`: ""}"><b>🔰 ミッション</b>${n?`<span class="mission-count" aria-hidden="true">${n}</span>`:''}</button></div>`;}
+function missionRewardLabel(id){return id==='lumiaResearch'?'📖 ルミアの研究値':id==='stone'?'💎 強化の石':id==='material'?'🪵 拠点資材':id==='pt'?'⚖️ 交易ポイント':itemLabel(id);}
 function missionView(){if(!missionAvailable())return `<section class="panel"><p>初回チュートリアル終了後に解放されます。</p><button onclick="go('home')">ホームへ</button></section>`;
  const s=missionSheet(),m=state.missions,done=m.achieved[s.id]||[],claimed=m.claimed[s.id]||[],cleared=m.cleared[s.id];
- return `<section class="panel mission-panel"><div class="row"><h2>ミッション</h2><button class="secondary" onclick="go('home')">閉じる</button></div><header class="mission-sheet-header"><h3>${s.title}</h3><div class="mission-clear-preview">${img(ch('c173'))}<div><small>全クリア報酬</small><b>ルミア加入</b><span>達成 ${done.length}/9 · 受取 ${claimed.length}/9</span></div></div></header><div class="mission-grid">${s.panels.map((p,i)=>{const [id,label,target,reward,n,icon]=p,received=claimed.includes(id),ready=done.includes(id)&&!received,progress=missionProgress(p);return `<button class="mission-cell ${received?'received':ready?'ready':''}" onclick="missionOpen(${i})"><span class="mission-condition"><span class="mission-cell-icon" aria-hidden="true">${icon}</span>${esc(label)}</span><span class="mission-progress">${received?'✓ 受取済み':ready?'達成！':`${progress}/${target}`}</span><span class="mission-meter"><i style="width:${100*progress/target}%"></i></span><span class="mission-reward">${missionRewardLabel(reward)} <span class="mission-quantity">×${num(n)}</span></span></button>`}).join('')}</div><div class="mission-actions"><button ${missionReady().length?'':'disabled'} onclick="missionClaim(-1)">一括受取（${missionReady().length}件）</button><button ${missionClearReady()?'':'disabled'} onclick="missionClear()" title="全9マスの報酬受取後に解放">${cleared?'✓ 全クリア報酬 受取済み':'全クリア報酬を受け取る'}</button></div>${cleared?'<p class="muted mission-next">初心者ミッション①クリア！ 次のシートは今後の更新で追加予定です。</p>':'<p class="muted mission-note">全9マス受取でクリア報酬を獲得できます。</p>'}</section>`;
+ return `<section class="panel mission-panel"><div class="row"><h2>ミッション</h2><button class="secondary" onclick="go('home')">閉じる</button></div><header class="mission-sheet-header"><div class="mission-sheet-nav"><button class="secondary" aria-label="前のシート" ${m.view>0?'':'disabled'} onclick="missionMove(-1)">‹</button><h3>${s.title}</h3><button class="secondary" aria-label="次のシート" ${m.view<missionLastIndex()?'':'disabled'} onclick="missionMove(1)">›</button></div><div class="mission-clear-preview">${s.clear.id==='lumia'?img(ch('c173')):`<span class="mission-clear-icon">${ITEM_ICONS[s.clear.id]}</span>`}<div><small>全クリア報酬</small><b>${esc(s.reward)}</b><span>達成 ${done.length}/9 · 受取 ${claimed.length}/9</span></div></div></header><div class="mission-grid">${s.panels.map((p,i)=>{const [id,label,target,reward,n,icon]=p,received=claimed.includes(id),ready=done.includes(id)&&!received,progress=missionProgress(p);return `<button class="mission-cell ${received?'received':ready?'ready':''}" onclick="missionOpen(${i})"><span class="mission-condition"><span class="mission-cell-icon" aria-hidden="true">${icon}</span>${esc(label)}</span><span class="mission-progress">${received?'✓ 受取済み':ready?'達成！':`${progress}/${target}`}</span><span class="mission-meter"><i style="width:${100*progress/target}%"></i></span><span class="mission-reward">${missionRewardLabel(reward)} <span class="mission-quantity">${reward==='lumiaResearch'?'+':'×'}${num(n)}</span></span></button>`}).join('')}</div><div class="mission-actions"><button ${missionReady().length?'':'disabled'} onclick="missionClaim(-1)">一括受取（${missionReady().length}件）</button><button ${missionClearReady()?'':'disabled'} onclick="missionClear()" title="全9マスの報酬受取後に解放">${cleared?'✓ 全クリア報酬 受取済み':'全クリア報酬を受け取る'}</button></div>${cleared?`<p class="muted mission-next">${m.view<MISSION_SHEETS.length-1?'クリア済み！ 次のシートに挑戦できます。':'クリア！ 次のシートは今後の更新で追加予定です。'}</p>`:'<p class="muted mission-note">全9マス受取でクリア報酬を獲得できます。</p>'}</section>`;
 }
 function missionOpen(i){if(tab!=='missions'||modal||!missionAvailable()||!missionSheet().panels[i])return; if(missionReady().includes(missionSheet().panels[i]))return missionClaim(i);modal={kind:'missionDetail',i};render();}
-function missionClaim(i){if(tab!=='missions'||modal||state.pendingRoll||!missionAvailable()||sideActive())return false;sync();const s=missionSheet(),rows=missionReady().filter(p=>i===-1||p===s.panels[i]);if(!rows.length)return false;const totals={};for(const p of rows)totals[p[3]]=(totals[p[3]]||0)+p[4];for(const [id,n] of Object.entries(totals)){const current=id==='stone'?state.resources[0]:id==='material'?state.resources[1]:id==='pt'?state.trade.pt:itemCount(id);if(!Number.isSafeInteger(current+n))return false;}
- const claimed=state.missions.claimed[s.id]||=[];for(const p of rows)claimed.push(p[0]);for(const [id,n] of Object.entries(totals)){if(id==='stone')state.resources[0]+=n;else if(id==='material')state.resources[1]+=n;else if(id==='pt')state.trade.pt+=n;else itemAdd(id,n);}log(`初心者ミッション①：${rows.length}件の報酬受取`);modal={kind:'missionRewards',totals};save();render();return true;}
-function missionClear(){if(tab!=='missions'||modal||state.pendingRoll||sideActive()||!missionClearReady())return false;const s=missionSheet();let u=state.units.find(u=>u.cid==='c173');if(!u){u=createUnit('ルミア',now(),true);state.units.push(u);missionEvent('recruits');}if(!state.discovered.includes('ルミア'))state.discovered.push('ルミア');state.missions.cleared[s.id]=true;syncBloomAchievements(state);log('初心者ミッション①全クリア：ルミア加入');modal={kind:'missionLumia',uid:u.uid};save();render();return true;}
-function missionModal(m){let html='';if(m.kind==='missionDetail'){const p=missionSheet().panels[m.i];if(!p)return '';html=`<h2>ミッション詳細</h2><p>${esc(p[1])}</p><p>進捗：${missionProgress(p)} / ${p[2]}</p><p>報酬：${missionRewardLabel(p[3])} ×${num(p[4])}</p>${state.missions.claimed.beginner1?.includes(p[0])?'<p>✓ 受取済み</p>':''}`;}else if(m.kind==='missionRewards'){html=`<h2>ミッション報酬獲得！</h2><div class="reward-lines">${Object.entries(m.totals).map(([id,n])=>`<div>${missionRewardLabel(id)} <b>＋${num(n)}</b></div>`).join('')}</div>`;}else if(m.kind==='missionLumia'){const c=ch('c173');html=`<h2>全クリア！</h2><div class="mission-lumia">${img(c)}<h3>ルミアが仲間になりました！</h3><p>Lv.1 · ${tribeLabel(c)}</p><p>${c.abilities.map(esc).join('<br>')}</p></div>`;}else return '';return `<div class="modal"><div class="dialog">${html}<button onclick="closeModal()">閉じる</button></div></div>`;}
+function missionClaim(i){if(tab!=='missions'||modal||state.pendingRoll||!missionAvailable()||sideActive())return false;sync();const s=missionSheet(),rows=missionReady().filter(p=>i===-1||p===s.panels[i]);if(!rows.length)return false;const totals={};for(const p of rows)totals[p[3]]=(totals[p[3]]||0)+p[4];for(const [id,n] of Object.entries(totals)){const current=id==='lumiaResearch'?researchPoints('c173'):id==='stone'?state.resources[0]:id==='material'?state.resources[1]:id==='pt'?state.trade.pt:itemCount(id);if(!Number.isSafeInteger(current+n))return false;}
+ const claimed=state.missions.claimed[s.id]||=[];let research=null;for(const p of rows)claimed.push(p[0]);for(const [id,n] of Object.entries(totals)){if(id==='lumiaResearch')research=addResearch('c173',n);else if(id==='stone')state.resources[0]+=n;else if(id==='material')state.resources[1]+=n;else if(id==='pt')state.trade.pt+=n;else itemAdd(id,n);}log(`${s.title}：${rows.length}件の報酬受取`);modal={kind:'missionRewards',totals,research};save();render();return true;}
+function missionClear(){if(tab!=='missions'||modal||state.pendingRoll||sideActive()||!missionClearReady())return false;const s=missionSheet(),m=state.missions;if(s.clear.id==='lumia'){let u=state.units.find(u=>u.cid==='c173');if(!u){u=createUnit('ルミア',now(),true);state.units.push(u);missionEvent('recruits');}if(!state.discovered.includes('ルミア'))state.discovered.push('ルミア');syncBloomAchievements(state);modal={kind:'missionLumia',uid:u.uid};}else{if(!Number.isSafeInteger(itemCount(s.clear.id)+s.clear.n))return false;itemAdd(s.clear.id,s.clear.n);modal={kind:'missionSheetClear',sheet:s.id};}m.cleared[s.id]=true;log(`${s.title}全クリア：${s.reward}`);m.view=missionLastIndex();save();render();return true;}
+function missionModal(m){let html='';if(m.kind==='missionDetail'){const s=missionSheet(),p=s.panels[m.i];if(!p)return '';html=`<h2>ミッション詳細</h2><p>${esc(p[1])}</p><p>進捗：${num(missionProgress(p))} / ${num(p[2])}</p><p>報酬：${missionRewardLabel(p[3])} ${p[3]==='lumiaResearch'?'+':'×'}${num(p[4])}</p>${state.missions.claimed[s.id]?.includes(p[0])?'<p>✓ 受取済み</p>':''}`;}else if(m.kind==='missionRewards'){html=`<h2>ミッション報酬獲得！</h2><div class="reward-lines">${Object.entries(m.totals).map(([id,n])=>`<div>${missionRewardLabel(id)} <b>＋${num(n)}</b></div>`).join('')}</div>${m.research?`<h3>ルミアの研究が進みました！</h3>${reportChange('c173',m.research.before,m.research.after)}`:''}`;}else if(m.kind==='missionLumia'){const c=ch('c173');html=`<h2>全クリア！</h2><div class="mission-lumia">${img(c)}<h3>ルミアが仲間になりました！</h3><p>Lv.1 · ${tribeLabel(c)}</p><p>${c.abilities.map(esc).join('<br>')}</p></div>`;}else if(m.kind==='missionSheetClear'){const s=MISSION_SHEETS.find(s=>s.id===m.sheet);html=`<h2>全クリア！</h2><p>${esc(s.title)}クリア！</p><div class="reward-lines"><div>${itemLabel(s.clear.id)} <b>×${num(s.clear.n)}</b></div></div>`;}else return '';const next=['missionLumia','missionSheetClear'].includes(m.kind)&&!state.missions.cleared[missionSheet().id];return `<div class="modal"><div class="dialog">${html}${next?`<p class="notice">${esc(missionSheet().title)}が解放されました！</p>`:''}<button onclick="closeModal()">${next?'次のシートへ':'閉じる'}</button></div></div>`;}
