@@ -30,22 +30,29 @@ const INTRO_STEPS = [
  ['loop','party','探索で|資源や仲間を増やし、|部隊を強化して、|さらに探索の報酬を|増やす……'],
  ['lead','party','司令官として、|魔物娘たちを|導いて|あげてくださいね！'],
  ['farewell','home','それでは、|一旦私からの説明は|以上です！'],
- ['end','home','改めて、|これから一緒に|頑張りましょう！']
+ ['end','home','改めて、|これから一緒に|頑張りましょう！'],
+ ['clockOffer','home','そうそう！|先ほど探索を一瞬で|終わらせた道具を、|司令官さんにも|1つあげちゃいます！'],
+ ['clockGift','home',''],
+ ['clockExplain','home','探索中に使うと、|すぐに探索が|終わりますよ！|ぜひ使ってみてくださいね！']
 ];
 const INTRO_MAP=Object.fromEntries(INTRO_STEPS.map((s,i)=>[s[0],i]));
 let introTimer=0,introEpoch=0,introTarget=null,introReady=false,introFull=false,introFlash=false,introSkipping=false;
 function nameChars(v){const s=String(v??'').replace(/[\u0000-\u001f\u007f]/g,'');return typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('ja',{granularity:'grapheme'}).segment(s)].map(x=>x.segment):Array.from(s);}
 function cleanPlayerName(v){return nameChars(String(v??'').trim()).slice(0,6).join('');}
+// A separate persisted flag survives replacement of the intro step on completion.
+function grantIntroClockTo(s){if(s.introClockGift===true)return false;s.introClockGift=true;s.items.clock=(s.items.clock||0)+1;return true;}
+function introClockGrant(){if(grantIntroClockTo(state))log('シャノンから聖獣の懐中時計1個を獲得');}
+function migrateIntroClock(s){if(s.intro?.step==='done'&&!s.tutorial&&grantIntroClockTo(s)){s.history||=[];s.history.unshift('初回チュートリアル追加分：聖獣の懐中時計1個を一度限り配布');s.history=s.history.slice(0,240);}return s;}
 function initIntro(s,fresh=false){s.playerName=cleanPlayerName(s.playerName);if(!homeAreas(s).includes(s.homeArea))s.homeArea='草原';if(fresh){s.homeUid=HOME_SHANNON;s.intro={step:'welcome'};return s;}
  if(s.homeUid===undefined||!s.intro&&s.homeUid!==null&&s.homeUid!==HOME_SHANNON&&!s.units.some(u=>u.uid===s.homeUid)){s.homeUid=s.units.find(u=>ch(u.cid)?.name==='スライム娘')?.uid||s.units[0]?.uid||null;}
- if(s.intro?.step==='done')return s;
+ if(s.intro?.step==='done')return migrateIntroClock(s);
  if(s.intro&&Object.hasOwn(INTRO_MAP,s.intro.step)){if(s.homeUid===null)s.homeUid=HOME_SHANNON;return s;}
  const pending=s.teams[0]?.pending?.some(e=>e.stage==='チュートリアル');
  // Only migrate legacy players who have not finished the special exploration/claim.
  if(s.tutorial&&s.teams.length===1&&s.teams[0].party.length===3&&!s.teams[0].explore&&!s.teams[0].pending.length&&!s.rounds){s.intro={step:'welcome'};s.homeUid=HOME_SHANNON;}
  else if(pending&&s.teams.length===1&&s.teams[0].party.length===3&&!s.teams[0].explore&&!s.rounds){s.intro={step:'claim'};s.tutorial=false;}
  else{s.intro={step:'done'};}
- return s;}
+ return migrateIntroClock(s);}
 function introActive(){return !!state?.intro&&Object.hasOwn(INTRO_MAP,state.intro.step);}
 function introStep(){return state?.intro?.step;}
 function introDog(){return get(state.intro?.dogUid)||state.units.find(u=>ch(u.cid)?.name==='犬娘');}
@@ -61,12 +68,12 @@ function introOnReward(receipt){if(!introActive()||introStep()!=='claim'||!recei
 function introCloseReward(){if(introStep()!=='receipt')return;delete state.intro.receipt;introSet('joined');save();}
 function introOnSlot(i){if(introStep()==='slot'&&i===3&&partySlot===3){introSet('dog');save();}}
 function introOnParty(t){if(introStep()==='dog'&&t.party.length===4&&t.party.includes(introDog()?.uid))introSet('assembled');}
-function introFinish(){state.intro={step:'done'};state.tutorial=false;tab='home';modal=null;partySlot=null;save();render();window.scrollTo(0,0);}
+function introFinish(){introClockGrant();state.intro={step:'done'};state.tutorial=false;tab='home';modal=null;partySlot=null;save();render();window.scrollTo(0,0);}
 function introSkip(){if(!introActive()||!confirm('初回チュートリアルをスキップしますか？\n固定報酬を受け取り、犬娘を編成した状態で開始します。'))return;introSkipping=true;introCompleteExplore();if(state.teams[0].pending.some(e=>e.stage==='チュートリアル')){introSet('claim');reveal(1);}const dog=introDog(),t=state.teams[0];if(dog&&!t.party.includes(dog.uid)&&t.party.length===3)t.party.push(dog.uid);introSkipping=false;introFinish();}
 function introNext(){if(!introActive())return;const step=introStep();if(!introFull){introRevealText();return;}if(INTRO_STEPS[INTRO_MAP[step]][3]||step==='name'||step==='receipt')return;
  if(step==='magic'){introCompleteExplore();introSet('goHome');introFlash=true;save();render();return;}
- if(step==='end'){introFinish();return;}
- const next=INTRO_STEPS[INTRO_MAP[step]+1];introSet(next[0]);if(next[1]!==tab){tab=next[1];window.scrollTo(0,0);}save();render();}
+ if(step==='clockExplain'){introFinish();return;}
+ const next=INTRO_STEPS[INTRO_MAP[step]+1];introSet(next[0]);if(next[0]==='clockGift')introClockGrant();if(next[1]!==tab){tab=next[1];window.scrollTo(0,0);}save();render();}
 function limitNameInput(e){if(e.isComposing)return;const input=e.target;const chars=nameChars(input.value);if(chars.length>6)input.value=chars.slice(0,6).join('');}
 function introNameSubmit(e){e.preventDefault();if(introStep()!=='name')return;state.playerName=cleanPlayerName(document.getElementById('intro-name').value);introSet('named');save();render();}
 function updatePlayerName(e){e.preventDefault();state.playerName=cleanPlayerName(document.getElementById('player-name-input').value);save();render();}
@@ -83,7 +90,9 @@ function introPosition(scroll=false){const layer=document.getElementById('intro-
  const r=introTarget.getBoundingClientRect(),pad=4;Object.assign(spot.style,{left:`${Math.max(0,r.left-pad)}px`,top:`${Math.max(0,r.top-pad)}px`,width:`${Math.min(innerWidth,r.right+pad)-Math.max(0,r.left-pad)}px`,height:`${Math.min(innerHeight,r.bottom+pad)-Math.max(0,r.top-pad)}px`});const above=r.top-82,below=innerHeight-70-r.bottom;box.classList.toggle('intro-top',above>below);if(above<box.offsetHeight&&below<box.offsetHeight){box.classList.toggle('intro-top',above>below);if(above>below)box.style.top='8px';else box.style.bottom='8px';}else{box.style.top='';box.style.bottom='';}}
 function introPaint(){clearTimeout(introTimer);const epoch=++introEpoch;document.getElementById('intro-layer')?.remove();introTarget=null;introReady=false;introFull=false;if(!introActive()||introSkipping){return;}
  const [id,screen,raw,selector]=INTRO_STEPS[INTRO_MAP[introStep()]];
- if(id==='receipt')return;const phrases=typeof raw==='function'?raw():raw.split('|'),line=phrases.join('');const layer=document.createElement('div');layer.id='intro-layer';layer.className=selector?'intro-guided':screen==='home'?'intro-home':'intro-other';
+ if(id==='receipt')return;
+ if(id==='clockGift'){const layer=document.createElement('div');layer.id='intro-layer';layer.className='intro-home';layer.innerHTML='<div class="side-dim"></div><section class="side-gift" role="dialog" aria-modal="true"><h2>🎁 アイテム獲得</h2><p>聖獣の懐中時計を1個獲得しました。</p><button onclick="introNext()">閉じる</button></section>';document.body.append(layer);introFull=true;introClockGrant();save();layer.querySelector('button').focus({preventScroll:true});return;}
+ const phrases=typeof raw==='function'?raw():raw.split('|'),line=phrases.join('');const layer=document.createElement('div');layer.id='intro-layer';layer.className=selector?'intro-guided':screen==='home'?'intro-home':'intro-other';
  layer.innerHTML=`<div class="intro-spot"></div><section class="intro-box" tabindex="0" aria-label="シャノンの案内">${screen==='home'?'':'<img class="intro-chibi" src="assets/shannon-chibi.webp" alt="">'}<div class="intro-copy"><div class="intro-heading"><b>シャノン</b><button class="intro-skip" type="button">スキップ</button></div><div id="intro-line" data-full="${esc(line)}" aria-live="polite"></div>${id==='name'?'<form id="intro-name-form"><label for="intro-name">プレイヤー名（6文字まで・任意）</label><div class="row"><input id="intro-name" oninput="limitNameInput(event)" oncompositionend="limitNameInput(event)" autocomplete="off" placeholder="未設定"><button type="submit">決定</button></div></form>':'<span class="intro-next" hidden>▼</span>'}</div></section>`;
  document.body.append(layer);introPreparePhrases(layer.querySelector('#intro-line'),phrases);layer.querySelector('.intro-skip').onclick=e=>{e.stopPropagation();introSkip();};const box=layer.querySelector('.intro-box');box.onclick=e=>{if(!e.target.closest('button,input,form'))introNext();};box.onkeydown=e=>{if(e.target===box&&['Enter',' '].includes(e.key)){e.preventDefault();introNext();}};
  if(id==='name'){layer.querySelector('form').onsubmit=introNameSubmit;introRevealText();}

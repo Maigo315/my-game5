@@ -1,4 +1,4 @@
-/* v0.11.0-alpha.5: independent, resumable optional guides. */
+/* v0.11.0-alpha.6: independent, resumable optional guides. */
 const SIDE_GUIDES={
  homeEdit:{screen:'home',modal:'homePicker',steps:[
   {text:'ここでは、|ホーム画面を|カスタマイズできます！'},
@@ -52,11 +52,33 @@ const SIDE_GUIDES={
   {text:'ここでは、|現在持っている道具を|確認できます！'},
   {text:'魔物娘に直接使う道具や、|探索に出発するときに|使う道具など、|いろいろな種類がありますよ！'},
   {text:'道具の詳しい効果は|説明文で確認できますので、|気になるものがあったら|チェックしてみてくださいね！'},
-  {text:'道具を上手に使うことも、|司令官さんの|腕の見せどころです！'}]}
+  {text:'道具を上手に使うことも、|司令官さんの|腕の見せどころです！'}]},
+ trade:{screen:'trade',steps:[
+  {text:'いらっしゃいませ！|ここは交易所です！'},
+  {text:'ここでは、|交易ポイントを使って|アイテムを購入することが|できますよ',focus:'button[onclick="setTradeMode(\'buy\')"]'},
+  {text:'「換金」から、|持っている道具を|交易ポイントに変換することも|できます！',focus:'button[onclick="setTradeMode(\'sell\')"]'},
+  {text:'多くのアイテムは1日、|あるいは1週間で|在庫が補充されるので、|こまめに覗くと|いいと思います！',focus:'[data-guide-trade-stock]'}]},
+ resonance:{screen:'resonance',steps:[
+  {text:'ここでは、|成長共鳴を行えます！'},
+  {text:'成長共鳴とは、|基地で最もレベルの高い|魔物娘4人の中で、|最もレベルの低い|魔物娘のレベルを基準に、|共鳴枠に設定した魔物娘を|成長させることができる|機能です',focus:'.res-level-banner'},
+  {text:'…………'},
+  {text:'……よ、要するに、|基地で4番目に|レベルが高い魔物娘と|同じレベルまで一気に|成長させることができるって|ことです！',focus:'.res-level-banner'},
+  {text:'強化の石も必要無いので、|部隊の強化に|とっても役立つはずです！'},
+  {text:'成長させたい魔物娘は、|こちらの枠に|配置してください',focus:'.res-card[onclick^="openResonanceSlot"]'},
+  {text:'一度枠に配置した魔物娘の|成長共鳴を解除すると、|元のレベルに戻ります',focus:'.res-card[onclick^="openResonanceSlot"]'},
+  {text:'また、手動で解除した枠は、|6時間経たないと|新しく魔物娘を配置できないので、|注意してくださいね',focus:'.res-card[onclick^="openResonanceSlot"]'},
+  {text:'自動で共鳴が解除された場合は、|すぐに枠を再使用できますよ！'},
+  {text:'成長共鳴の枠は、|交易ポイントと交換できます。|だんだん高くなりますが、|余裕があれば|増やしてみてくださいね！',focus:'button[onclick="requestResonanceBuy()"]'},
+  {text:'まずは4人の魔物娘を|集中的に育てて、|他の魔物娘は成長共鳴で|強化する、という方法も|ありますよ！'}]},
+ team2:{screen:'party',steps:[
+  {text:'前線基地が強化されて、|第2部隊が解放されましたね！'},
+  {text:'こちらから、|第2部隊を編成できます。|第1部隊と並行して、|探索を行なってくれますよ！',focus:'.team-tabs button[onclick="switchTeam(1)"]'},
+  {text:'育成が不十分でも、|とりあえず探索に派遣して|おくといいと思います！'}]}
 };
 const SIDE_IDS=Object.keys(SIDE_GUIDES);
-const WELCOME_ITEMS=[['ticket',20],['support',10],['rest',10],['clock',5]];
-function grantWelcomeTo(s){const g=s.sideGuide;if(g.welcomeGift)return false;g.welcomeGift=true;s.resources[0]+=200;s.tickets=(s.tickets||0)+20;for(const [id,n] of WELCOME_ITEMS.slice(1))s.items[id]=(s.items[id]||0)+n;return true;}
+const WELCOME_ITEMS=[['ticket',20],['support',10],['rest',10],['clock',10]];
+const EXTRA_GUIDES=['trade','resonance','team2'];
+function grantWelcomeTo(s){const g=s.sideGuide;if(g.welcomeGift)return false;g.welcomeGift=true;g.welcomeClockBonus=true;s.resources[0]+=200;s.tickets=(s.tickets||0)+20;for(const [id,n] of WELCOME_ITEMS.slice(1))s.items[id]=(s.items[id]||0)+n;return true;}
 function initSide(s,fresh=false,legacy=false){
  const old=s.sideGuide, hadGuide=old&&old.version===1, updated=hadGuide&&old.guideRevision===2;
  const g=s.sideGuide=hadGuide?old:{version:1,done:{},gift:false,id:null,step:0,upgraded:false};
@@ -64,13 +86,20 @@ function initSide(s,fresh=false,legacy=false){
  g.unlockNotices=Array.isArray(g.unlockNotices)?[...new Set(g.unlockNotices.filter(id=>s.stageUnlocked.includes(id)&&stg(id)))]:[];
  if(!SIDE_IDS.includes(g.id)||g.done[g.id]||!Number.isInteger(g.step)||g.step<0||g.step>=SIDE_GUIDES[g.id].steps.length){g.id=null;g.step=0;}
  if(!fresh&&s.intro?.step==='done'&&!s.tutorial&&!updated){const advanced=legacy||s.exp>=542||s.base.command>=3||s.rounds>=5;
-  if(advanced){for(const id of SIDE_IDS)if(id!==g.id)g.done[id]=true;
+  if(advanced){for(const id of SIDE_IDS)if(id!==g.id&&!EXTRA_GUIDES.includes(id))g.done[id]=true;
    s.history||=[];
    if(!g.gift&&g.id!=='base'){g.gift=true;s.resources[1]+=20;s.history.unshift('随時チュートリアル導入：拠点資材20個を一度限り配布');}
    if(grantWelcomeTo(s))s.history.unshift('シャノンから着任祝いを一度限り配布');s.history=s.history.slice(0,240);
   }else {if(!hadGuide&&(s.rounds>0||s.teams.some(t=>t.explore||t.pending?.some(e=>e.stage!=='チュートリアル'))))g.done.explore=true;if(s.best?.forest!=null||s.teams.some(t=>t.explore?.stageId==='forest'||t.pending?.some(e=>e.stage==='森林 Easy')))g.done.forest=true;}
  }
- g.guideRevision=2;return s;
+ // Upgrade once from alpha.5. A claimed welcome gift receives only the difference.
+ if(g.welcomeGift&&!g.welcomeClockBonus){g.welcomeClockBonus=true;s.items.clock=(s.items.clock||0)+5;s.history||=[];s.history.unshift('着任祝い増量分：聖獣の懐中時計5個を一度限り配布');s.history=s.history.slice(0,240);}
+ if(!fresh&&g.extraRevision!==1){const history=s.history||[];
+  if(g.id!=='trade'&&s.trade?.stock&&history.some(x=>typeof x==='string'&&x.includes('交易所：')))g.done.trade=true;
+  if(g.id!=='resonance'&&s.resonance?.unlocked&&(s.resonance.seenIntro||s.resonance.slots.length>2||s.resonance.slots.some(x=>x.uid||x.readyAt)||history.some(x=>typeof x==='string'&&x.includes('成長共鳴：'))))g.done.resonance=true;
+  const t=s.teams.find(t=>t.id===2);if(g.id!=='team2'&&t&&(t.party.length||t.explore||t.pending?.length||t.rounds>0))g.done.team2=true;
+ }
+ g.extraRevision=1;g.guideRevision=2;return s;
 }
 function sideActive(){return !introActive()&&!!state?.sideGuide?.id;}
 function sideCurrent(){return SIDE_GUIDES[state.sideGuide.id]?.steps[state.sideGuide.step];}
@@ -79,7 +108,7 @@ function sideWelcome(){if(grantWelcomeTo(state))log('シャノンから着任祝
 function sideRestore(){if(!sideActive())return;const g=state.sideGuide,d=SIDE_GUIDES[g.id],step=sideCurrent();tab=d.screen;const kind=step.modal||d.modal;modal=kind?{kind}:null;if(kind==='levelRewardResult')modal.rows=[[3,'material',50]];if(tab==='explore'){const i=state.teams.findIndex(t=>t.id===g.teamId);if(i>=0)activeTeam=i;if(g.id==='forest'){selected='forest';team().selected='forest';}else selected=team().selected||'grass';}}
 function sideMaybeStart(){if(introActive()||state.tutorial||state.pendingRoll||sideActive()||unlockNoticeReady())return;const g=state.sideGuide;if(!g)return;const candidates=[];
  if(tab==='home'&&modal?.kind==='homePicker')candidates.push('homeEdit');
- if(!modal){if(tab==='home'&&playerLv()[0]>=3)candidates.push('level3');if(tab==='base')candidates.push('base');if(tab==='units'&&!bookRosterId)candidates.push('units');if(tab==='explore'){if(!team().explore)candidates.push('explore');if(selected==='forest'&&state.stageUnlocked.includes('forest'))candidates.push('forest');}if(tab==='items'&&g.welcomeGift)candidates.push('items');}
+ if(!modal){if(tab==='home'&&playerLv()[0]>=3)candidates.push('level3');if(tab==='base')candidates.push('base');if(tab==='units'&&!bookRosterId)candidates.push('units');if(tab==='explore'){if(!team().explore)candidates.push('explore');if(selected==='forest'&&state.stageUnlocked.includes('forest'))candidates.push('forest');}if(tab==='items'&&g.welcomeGift)candidates.push('items');if(tab==='trade'&&state.trade.stock)candidates.push('trade');if(tab==='resonance'&&resonanceUnlocked())candidates.push('resonance');if(tab==='party'&&state.teams.some(t=>t.id===2))candidates.push('team2');}
  const id=candidates.find(id=>!g.done[id]);if(!id)return;g.id=id;g.step=0;g.upgraded=false;g.levelClaimedHere=false;g.teamId=tab==='explore'?team().id:null;save();}
 function sideNormalize(){if(!sideActive())return;const g=state.sideGuide;if(g.id==='base'&&g.step===3){const u=facilityUpgrade('command');if(state.base.command>=2||!u||u.reason||state.resources[1]<u.cost){g.step=4;save();}}
  if(g.id==='level3'&&sideCurrent()?.tag==='claimLevel'&&state.levelRewardsClaimed.includes(3)){g.step+=2;save();}
